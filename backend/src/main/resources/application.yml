@@ -38,6 +38,28 @@ server:
   port: ${PORT:8091}
 
 app:
+  # Monitoreo del servicio (Lab 15). Umbrales a partir de los cuales se abre un evento:
+  # ADVERTENCIA avisa, CRITICO cuenta como indisponibilidad para el calculo de disponibilidad.
+  monitoreo:
+    # Latencia de un SELECT 1 contra Supabase, en milisegundos.
+    bd-latencia-advertencia: ${MON_BD_LAT_ADV:600}
+    bd-latencia-critico: ${MON_BD_LAT_CRIT:2500}
+    # Uso del pool de conexiones Hikari, en % (el pool es de 5: se satura rapido).
+    conexiones-advertencia: ${MON_CONEX_ADV:70}
+    conexiones-critico: ${MON_CONEX_CRIT:90}
+    # Uso de memoria del proceso, en % del maximo (Render free tiene poca RAM).
+    memoria-advertencia: ${MON_MEM_ADV:80}
+    memoria-critico: ${MON_MEM_CRIT:92}
+    # Minutos sin que corra la liberacion de reservas (cron cada 15 min): si se detiene, nadie se entera.
+    job-advertencia-min: ${MON_JOB_ADV:45}
+    job-critico-min: ${MON_JOB_CRIT:120}
+    # Respuestas 5xx detectadas entre una revision y la siguiente.
+    errores-advertencia: ${MON_ERR_ADV:3}
+    errores-critico: ${MON_ERR_CRIT:10}
+    # Cada cuanto se revisan las metricas y se abren o cierran eventos.
+    revision-cron: ${MON_REVISION_CRON:0 */5 * * * *}
+    # Ventana para el calculo de disponibilidad, MTTD y MTTR.
+    ventana-indicadores-dias: ${MON_VENTANA_DIAS:30}
   jwt:
     secret: ${JWT_SECRET}
     expiration-ms: 28800000  # 8 horas
@@ -107,3 +129,20 @@ springdoc:
     enabled: false
   swagger-ui:
     enabled: false
+
+# Actuator: solo salud y metricas. /actuator/health es publico (lo consulta el monitor externo de
+# disponibilidad y el health check de Render) pero SIN detalles; el resto exige ser administrador.
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
+  endpoint:
+    health:
+      show-details: when-authorized
+      roles: ADMINISTRADOR
+      probes:
+        enabled: true
+  info:
+    env:
+      enabled: true

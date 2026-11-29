@@ -24,6 +24,7 @@ import {
   ConciergeBell,
   Receipt,
   Utensils,
+  Activity,
   Menu,
   X,
 } from "lucide-react";
@@ -54,6 +55,7 @@ const ITEMS: Record<Modulo, { label: string; icon: React.ElementType }> = {
   turnos: { label: "Turnos", icon: Clock },
   reportes: { label: "Reportes", icon: BarChart3 },
   configuracion: { label: "Configuración", icon: Settings },
+  monitoreo: { label: "Monitoreo", icon: Activity },
   portal: { label: "Mi estadía", icon: Receipt },
 };
 
@@ -64,7 +66,7 @@ const GRUPOS: { titulo: string; tituloEquipo?: string; modulos: Modulo[] }[] = [
   { titulo: "Servicios", modulos: ["consumos", "comandas", "solicitudes"] },
   { titulo: "Dinero", modulos: ["caja", "pagos", "reportes"] },
   { titulo: "Operación", modulos: ["limpieza", "incidencias", "inventario"] },
-  { titulo: "Administración", tituloEquipo: "Mi equipo", modulos: ["servicios", "usuarios", "turnos", "configuracion"] },
+  { titulo: "Administración", tituloEquipo: "Mi equipo", modulos: ["servicios", "usuarios", "turnos", "configuracion", "monitoreo"] },
 ];
 
 const PERFILES: Record<Rol, { label: string; area: string }> = {

@@ -61,6 +61,11 @@ public class SecurityConfig {
                         .requestMatchers("GET", "/api/v1/auth/restablecer").permitAll()
                         .requestMatchers("POST", "/api/v1/auth/restablecer").permitAll()
                         .requestMatchers("GET", "/api/v1/ping").permitAll()
+                        // Monitoreo: la salud resumida es publica para el chequeo externo de
+                        // disponibilidad (sin detalles, ver management.endpoint.health). Las
+                        // metricas del proceso quedan solo para el administrador.
+                        .requestMatchers("/actuator/health", "/actuator/health/**").permitAll()
+                        .requestMatchers("/actuator/**").hasRole("ADMINISTRADOR")
                         // Web publica: tipos, disponibilidad y reserva con alta de cuenta (ver PublicoController)
                         .requestMatchers("/api/v1/publico/**").permitAll()
                         .requestMatchers(

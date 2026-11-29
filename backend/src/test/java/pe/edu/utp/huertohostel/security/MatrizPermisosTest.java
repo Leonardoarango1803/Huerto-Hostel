@@ -229,6 +229,11 @@ class MatrizPermisosTest {
                 "GET /api/v1/empleados/auditoria")) {
             m.put(ruta, SOLO_ADMIN);
         }
+        // Monitoreo del servicio: es informacion de operacion del sistema, no del hotel.
+        // (/actuator/health es publico pero no es un controller: lo cubre SecurityConfig.)
+        for (String ruta : List.of("estado", "eventos", "indicadores")) {
+            m.put("GET /api/v1/monitoreo/" + ruta, SOLO_ADMIN);
+        }
         return m;
     }
 

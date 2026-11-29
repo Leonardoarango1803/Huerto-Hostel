@@ -36,6 +36,7 @@ export type Modulo =
   | "turnos"
   | "reportes"
   | "configuracion"
+  | "monitoreo"
   | "portal";
 
 export const RUTA: Record<Modulo, string> = {
@@ -58,6 +59,7 @@ export const RUTA: Record<Modulo, string> = {
   turnos: "/turnos",
   reportes: "/reportes",
   configuracion: "/configuracion",
+  monitoreo: "/monitoreo",
   portal: "/portal",
 };
 
@@ -85,7 +87,7 @@ export const ETIQUETA_MODULO: Record<Modulo, string> = {
   consumos: "Consumos y servicios", pagos: "Pagos", checkout: "Check-out", comandas: "Comandas", limpieza: "Limpieza",
   incidencias: "Incidencias", solicitudes: "Solicitudes", caja: "Caja", servicios: "Productos y servicios",
   inventario: "Inventario", usuarios: "Usuarios", turnos: "Turnos", reportes: "Reportes",
-  configuracion: "Configuracion", portal: "Portal del huesped",
+  configuracion: "Configuracion", monitoreo: "Monitoreo del servicio", portal: "Portal del huesped",
 };
 
 export type Accion =

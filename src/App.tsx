@@ -46,6 +46,7 @@ const MODULOS_PERSONAL: Partial<Record<Modulo, Pantalla>> =
         turnos: pantalla(() => import("./views/TurnosView"), "TurnosView"),
         reportes: pantalla(() => import("./views/ReportesView"), "ReportesView"),
         configuracion: pantalla(() => import("./views/ConfiguracionView"), "ConfiguracionView"),
+        monitoreo: pantalla(() => import("./views/MonitoreoView"), "MonitoreoView"),
       };
 
 /** Portal del huesped: vive en la web publica. */

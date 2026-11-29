@@ -59,6 +59,14 @@ public class LiberacionReservasService {
     private final TransactionTemplate transaccion;
     private final AtomicReference<Instant> ultimaCorrida = new AtomicReference<>(Instant.EPOCH);
 
+    /**
+     * Instante de la ultima corrida (Instant.EPOCH si aun no corrio). Lo consulta el monitoreo:
+     * si este proceso se detiene, las habitaciones quedan reservadas y nadie se entera.
+     */
+    public Instant ultimaCorrida() {
+        return ultimaCorrida.get();
+    }
+
     public LiberacionReservasService(ReservaRepository reservaRepository,
                                      HabitacionRepository habitacionRepository,
                                      EstadiaRepository estadiaRepository,
