@@ -4,20 +4,41 @@ services:
     runtime: docker
     dockerfilePath: ./backend/Dockerfile
     dockerContext: ./backend
+    # Render consulta esta ruta para saber si el servicio quedo arriba tras un despliegue.
+    # Es publica y no revela detalles (application.yml: show-details: when-authorized).
+    healthCheckPath: /actuator/health
     envVars:
+      # --- Base de datos (Supabase) ---
       - key: DATABASE_URL
         sync: false
       - key: DATABASE_USERNAME
         sync: false
       - key: DATABASE_PASSWORD
         sync: false
+      # --- Seguridad ---
       - key: JWT_SECRET
-        sync: false
-      - key: FRONTEND_URL
-        sync: false
-      - key: DECOLECTA_API_KEY
         sync: false
       - key: GOOGLE_CLIENT_ID
         sync: false
       - key: TURNSTILE_SECRET
+        sync: false
+      # --- Sitios web ---
+      # FRONTEND_URL: origenes permitidos por CORS (admin y web, separados por coma).
+      - key: FRONTEND_URL
+        sync: false
+      # WEB_URL: base de los enlaces que se envian por correo (/restablecer, /ingresar).
+      # Es el sitio publico, no el portal administrador.
+      - key: WEB_URL
+        sync: false
+      # --- Correo saliente (Brevo): recuperacion de clave y aviso de clave cambiada ---
+      # Sin estas dos el correo NO se envia: queda un WARN en el log y el usuario
+      # ve "revisa tu correo" sin recibir nada.
+      - key: BREVO_API_KEY
+        sync: false
+      - key: MAIL_FROM
+        sync: false
+      - key: MAIL_FROM_NAME
+        value: El Huerto Hostel
+      # --- Servicios externos ---
+      - key: DECOLECTA_API_KEY
         sync: false

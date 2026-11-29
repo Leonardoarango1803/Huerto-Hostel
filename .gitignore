@@ -32,3 +32,22 @@ backend/.env
 
 # Claude Code session files
 .claude/
+
+# Respaldos de la base: contienen datos personales de huespedes (nombres, documentos,
+# correos). Nunca deben subirse al repositorio. Ver el Plan de Continuidad del Servicio (fuera del repo, en ../documentacion-avances/).
+backups/
+respaldo-*.sql
+*.sql.backup
+*.dump
+
+# Documentacion academica de los avances: se entrega aparte, no pertenece al codigo.
+# Vive en ../documentacion-avances/ (fuera del repositorio).
+SEgundo AVANCE/
+Segundo AVANCE/
+Segundo avance/
+Tercer avance/
+Tercer Avance/
+Cuarto avance/
+docs/
+*AVANCE*/
+*Avance*/

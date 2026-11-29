@@ -1,0 +1,56 @@
+# Mantiene vivo el servicio y avisa si se cae, sin agotar el plan gratuito de Render.
+#
+# El problema: Render suspende un servicio gratuito tras 15 minutos sin trafico, y Supabase pausa
+# el proyecto tras 1 semana sin actividad en la base. Un monitor externo que consulta cada 5 o 12
+# minutos resuelve ambas cosas... pero mantiene el servicio despierto las 24 horas y agota las 750
+# horas mensuales (fue lo que paso el 25/11/2026: INC-004).
+#
+# UptimeRobot no sirve aqui porque su plan gratuito solo permite 5 minutos y los de pago bajan aun
+# mas; no deja espaciar las comprobaciones.
+#
+# Esto consulta cada 6 horas: de sobra para que la base no se pause (su limite son 7 dias) y cada
+# consulta despierta el servicio unos 16 minutos, de modo que el consumo baja de ~744 h/mes a ~32.
+#
+# Se consulta un endpoint que SI toca la base de datos. El /api/v1/ping solo devuelve un sello de
+# tiempo: responderia "todo bien" con la base caida, y ademas no evitaria la pausa de Supabase.
+#
+# Si la peticion falla, el workflow falla y GitHub envia un correo: es, de paso, un monitor de
+# disponibilidad gratuito con granularidad de 6 horas.
+
+name: Mantener activo
+
+on:
+  schedule:
+    # Cada 6 horas. GitHub usa UTC y el hotel esta en Lima (UTC-5), asi que estas horas son
+    # 06:50, 12:50, 18:50 y 00:50 hora de Lima. La de las 06:50 es intencionada: deja el
+    # servicio caliente justo antes de que recepcion empiece la jornada, para que nadie
+    # espere el arranque en frio a primera hora.
+    - cron: "50 5,11,17,23 * * *"
+  # Permite despertarlo a mano desde la pestana Actions: util antes de una demostracion.
+  workflow_dispatch:
+
+jobs:
+  despertar:
+    name: Despertar y comprobar
+    runs-on: ubuntu-latest
+    steps:
+      - name: Consultar el backend
+        run: |
+          URL="https://huerto-hostel.onrender.com/api/v1/publico/tipos-habitacion"
+
+          # El arranque en frio tarda cerca de un minuto: se reintenta antes de darlo por caido.
+          for intento in 1 2 3 4 5; do
+            codigo=$(curl -s -o /tmp/respuesta.json -w "%{http_code}" --max-time 90 "$URL" || echo "000")
+            echo "Intento $intento: HTTP $codigo"
+            if [ "$codigo" = "200" ]; then
+              echo "Servicio activo. La consulta llego a la base de datos."
+              head -c 200 /tmp/respuesta.json
+              exit 0
+            fi
+            sleep 30
+          done
+
+          echo "::error::El backend no respondio tras 5 intentos. Puede estar suspendido en Render"
+          echo "::error::(revisar el panel) o caido. Ver el Plan de Continuidad del Servicio,"
+          echo "::error::en ../documentacion-avances/Entregables-Tercer-Avance/ (fuera del repo)."
+          exit 1

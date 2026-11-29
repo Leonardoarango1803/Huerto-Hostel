@@ -63,28 +63,37 @@ Propósito: administrar el ciclo operativo completo de un hostel — reservas, c
 ```
 Huerto-Hostel/          ← raíz del monorepo (frontend)
 ├── src/                ← código fuente React
-│   ├── api/            ← axiosConfig.ts (interceptores JWT)
-│   ├── context/        ← AuthContext.tsx (JWT state global)
+│   ├── api/            ← axiosConfig.ts (interceptores JWT) + un módulo por área
+│   ├── auth/           ← permisos.ts (qué módulo ve cada rol; fuente única)
+│   ├── context/        ← AuthContext.tsx (sesión), CajaContext.tsx
 │   ├── components/
+│   │   ├── ui/         ← Button, FormModal, KpiCard, AlertBanner, ...
+│   │   ├── layout/     ← Sidebar (menú por rol), LogoHuerto
 │   │   └── ProtectedRoute.tsx
-│   └── views/          ← LoginView, DashboardView, HabitacionesView, ...
+│   └── views/          ← 22 vistas del portal administrativo
+│       └── web/        ← web pública y portal del huésped
 ├── backend/            ← proyecto Spring Boot (Maven)
 │   ├── pom.xml
-│   └── src/main/
-│       ├── java/pe/edu/utp/huertohostel/
-│       │   ├── config/        ← SecurityConfig, CorsConfig, OpenApiConfig
-│       │   ├── security/      ← JwtService, JwtAuthFilter, UserDetailsServiceImpl
-│       │   ├── entity/        ← 17 @Entity + 12 enums + RecetaDetalleId
-│       │   ├── repository/    ← 14 JpaRepository
-│       │   ├── service/       ← ClienteService, EstadiaService, HabitacionService, PagoService, ReservaService
-│       │   ├── controller/    ← 8 @RestController
-│       │   ├── dto/           ← LoginRequest, LoginResponse
+│   └── src/
+│       ├── main/java/pe/edu/utp/huertohostel/
+│       │   ├── config/        ← SecurityConfig, CorsConfig, RelojConfig
+│       │   ├── security/      ← JwtService, JwtAuthFilter, Roles (matriz de accesos)
+│       │   ├── entity/        ← 31 @Entity + enums
+│       │   ├── repository/    ← JpaRepository por entidad
+│       │   ├── service/       ← 35 servicios de negocio
+│       │   ├── controller/    ← 26 @RestController
+│       │   ├── dto/
 │       │   └── exception/     ← GlobalExceptionHandler
-│       └── resources/
+│       ├── test/              ← 29 clases, 378 pruebas
+│       └── main/resources/
 │           ├── application.yml
-│           └── db/migration/  ← V1__create_enums.sql … V7__fix_seeds.sql
+│           └── db/migration/  ← V1 … V33
+├── docs/               ← anexos del informe (monitoreo, continuidad, incidentes, gestión)
+├── tools/              ← Respaldo.java y ProbarRespaldo.java
+├── .github/workflows/  ← ci.yml (pruebas backend + build frontend)
 ├── CONTEXTO_PROYECTO.md
-├── vercel.json         ← SPA routing para Vercel
+├── render.yaml         ← despliegue del backend en Render (Docker)
+├── vercel.json         ← SPA routing + CSP
 ├── package.json
 ├── vite.config.ts
 └── tsconfig.json
@@ -92,7 +101,12 @@ Huerto-Hostel/          ← raíz del monorepo (frontend)
 
 ---
 
-## Esquema de base de datos — 17 tablas
+## Esquema de base de datos — 31 tablas
+
+> El núcleo son las 17 tablas de `V2`, descritas abajo. Desde entonces se añadieron 14 más
+> (comandas, inventario, limpieza, incidencias, caja, solicitudes, auditoría, monitoreo…) mediante
+> las migraciones `V10`–`V33`. Regla en vigor: **los cambios son aditivos**, no se renombran ni se
+> eliminan las tablas existentes.
 
 ### ENUMs PostgreSQL nativos (V1__create_enums.sql)
 
@@ -157,7 +171,40 @@ Grupo E — Dependen de D:
 | `V6__seed_productos.sql` | Catálogo: productos de cocina, bar y venta directa |
 | `V7__fix_seeds.sql` | Corrige hash BCrypt del admin + inserta usuario `recep1` (con guardas NOT EXISTS) |
 
-> Las migraciones aplicadas **no deben modificarse**. Si se requieren cambios, crear un nuevo script `V8__...`.
+### V8 en adelante
+
+| Script | Descripción |
+|---|---|
+| `V8` | add reservado estado hab |
+| `V9` | add en curso to estado reserva enum |
+| `V10` | add venta directa area destino |
+| `V11` | create detalle comanda |
+| `V12` | create movimiento inventario |
+| `V13` | create tarea limpieza |
+| `V14` | create incidencia mantenimiento |
+| `V15` | create turno caja |
+| `V16` | create solicitud servicio |
+| `V17` | turno caja unico |
+| `V18` | inventario completo |
+| `V19` | reportes tiempos e indices |
+| `V20` | caja cierre guiado |
+| `V21` | caja arqueo parcial |
+| `V22` | usuarios acceso y auditoria |
+| `V23` | renombrar turno manana |
+| `V24` | tarea limpieza post mantenimiento |
+| `V25` | incidencias bloqueo estados tipos |
+| `V26` | consumos control y anulacion |
+| `V27` | checkout devolucion y salida forzada |
+| `V28` | acceso google y origen cliente |
+| `V29` | reserva sin cruce de fechas |
+| `V30` | documento cliente hasta primera reserva |
+| `V31` | metodo pago yape plin |
+| `V32` | token recuperacion clave |
+| `V33` | eventos monitoreo |
+
+> Las migraciones aplicadas **no deben modificarse**. Si se requieren cambios, crear el siguiente
+> script (`V34__...`). Un tipo ENUM se amplía en su **propia** migración, separada de cualquier uso
+> del valor nuevo: PostgreSQL no permite usarlo en la misma transacción que lo creó.
 
 ---
 
@@ -263,19 +310,26 @@ saldo = monto_alojamiento_total + SUM(consumos) − SUM(pagos vinculados a reser
 
 ## Rutas del frontend
 
-| Ruta | Vista | Rol requerido | API que consume |
-|---|---|---|---|
-| `/login` | LoginView | Público | POST `/auth/login` |
-| `/dashboard` | DashboardView | Cualquiera autenticado | GET `/dashboard/resumen` |
-| `/habitaciones` | HabitacionesView | Cualquiera autenticado | GET `/habitaciones`, PATCH `/{id}/estado` |
-| `/reservas` | ReservasView | Cualquiera autenticado | GET `/reservas` *(pendiente conexión real)* |
-| `/huespedes` | HuespedesView | Cualquiera autenticado | GET `/clientes` *(pendiente conexión real)* |
-| `/checkin` | CheckInView | Cualquiera autenticado | GET `/reservas`, POST `/{id}/checkin` |
-| `/consumos` | ConsumosView | Cualquiera autenticado | GET `/estadias?estado=EN_CURSO`, GET `/productos`, POST `/{id}/consumos` |
-| `/pagos` | PagosView | Cualquiera autenticado | GET `/estadias?estado=EN_CURSO`, GET `/{id}/saldo`, POST `/pagos` |
-| `/checkout` | CheckoutView | Cualquiera autenticado | *(pendiente conexión real)* |
+Todas las vistas están conectadas a la API real. Qué módulo ve cada rol se decide en un único
+sitio, `src/auth/permisos.ts`, que usan a la vez el menú, las rutas y los botones.
 
-La autorización por rol es responsabilidad del backend (`@PreAuthorize`). El frontend filtra el menú del Sidebar según el claim `rol` del JWT.
+| Ruta | Vista | Quién entra |
+|---|---|---|
+| `/login` · `/ingresar` | LoginView · IngresarWeb | Público |
+| `/dashboard` | DashboardView | Todo el personal (cada rol ve su panel) |
+| `/reservas` · `/checkin` · `/checkout` | Reservas, CheckIn, Checkout | Recepción (el cajero consulta y cobra) |
+| `/huespedes` · `/habitaciones` | Huespedes, Habitaciones | Recepción |
+| `/consumos` · `/comandas` · `/solicitudes` | Consumos, Comandas (KDS), Solicitudes | Recepción, cocina, bar, housekeeping |
+| `/caja` · `/pagos` | Caja, Pagos | Administrador, recepcionista, cajero |
+| `/limpieza` · `/incidencias` | Limpieza, Incidencias | Housekeeping y recepción |
+| `/inventario` | InventarioView | Administrador, cocina, bar (housekeeping ve solo sus insumos) |
+| `/servicios` · `/usuarios` · `/turnos` · `/reportes` · `/configuracion` · `/monitoreo` | Administración | Administrador |
+| `/portal` | PortalWeb | Huésped (CLIENTE) |
+| `/` · `/hospedaje` · `/reservar` | Web pública | Público |
+
+La autorización real la impone el backend (`@PreAuthorize` con las constantes de `security/Roles.java`),
+y `MatrizPermisosTest` falla si un endpoint cambia de acceso —o aparece uno nuevo— sin actualizar la
+matriz acordada. El frontend solo evita ofrecer botones que terminarían en 403.
 
 ---
 
@@ -335,6 +389,10 @@ plantilla en `backend/.env.example`); en producción, en el dashboard de Render.
 | `PORT` | Render lo asigna | Local: `8091` |
 | `GOOGLE_CLIENT_ID` | Render / `backend/.env` | No: sin él, "Continuar con Google" queda apagado |
 | `TURNSTILE_SECRET` | Render / `backend/.env` | No: sin ella, el captcha del personal queda apagado |
+| `WEB_URL` | Render / `backend/.env` | Sí en prod: la URL de la web pública (base de los enlaces del correo) |
+| `BREVO_API_KEY` | Render / `backend/.env` | No: sin ella no sale ningún correo (queda un WARN en el log) |
+| `MAIL_FROM` | Render / `backend/.env` | Igual que la anterior: remitente verificado en Brevo |
+| `MAIL_FROM_NAME` | `render.yaml` | Ya tiene valor fijo: `El Huerto Hostel` |
 
 El frontend usa:
 
@@ -350,10 +408,14 @@ El frontend usa:
 
 ## Usuarios de prueba
 
-| Username | Password | Rol |
-|---|---|---|
-| `admin` | `admin123` | ADMINISTRADOR |
-| `recep1` | `recep123` | RECEPCIONISTA |
+| Username | Rol |
+|---|---|
+| `admin` | ADMINISTRADOR |
+| `recep1` | RECEPCIONISTA |
+
+**Las contraseñas no se publican aquí.** Las de las migraciones `V4` y `V7` eran de ejemplo y ya
+se cambiaron; pedírselas al responsable del proyecto. Este archivo está en GitHub: cualquier
+credencial que se escriba aquí queda en el historial del repositorio aunque luego se borre.
 
 Los hashes BCrypt (factor 12) están en V4 y V7. **No modificar las migraciones ya aplicadas.**
 
@@ -500,25 +562,106 @@ Librería completa creada en 2026-10-07:
 | `clientes.ts` | listar, obtener, buscarPorDocumento, crear, actualizar, estadisticas |
 | `estadias.ts` | listar, obtener, saldo, consumos, checkout, resumenCheckout |
 | `habitaciones.ts` | listar (con ?estado=), obtener, cambiarEstado, resumen |
+| `caja.ts` | estado, abrir, arqueo, cerrar, bitácora, historial · y `pasarelaApi` |
+| `comandas.ts` · `inventario.ts` | Tablero KDS · insumos, recetas y movimientos |
+| `limpieza.ts` · `incidencias.ts` · `equipaje.ts` | Operación de housekeeping y mantenimiento |
+| `portal.ts` | Autoservicio del huésped y bandeja del personal |
+| `publico.ts` | Web sin sesión: tipos, disponibilidad y reserva |
+| `monitoreo.ts` | Estado del servicio, eventos e indicadores |
+| `reportes.ts` · `usuarios.ts` · `turnos.ts` · `consumos.ts` · `comprobante.ts` · `recuperacion.ts` · `decolecta.ts` · `errores.ts` | Resto de módulos |
 
-## Nuevos endpoints backend añadidos
+## Monitoreo del servicio
 
-| Endpoint | Controller | Descripción |
+| Ruta | Acceso | Para qué |
 |---|---|---|
-| `GET /habitaciones?estado=DISPONIBLE` | HabitacionController | Filtro por `estadoOperativo` param |
-| `PATCH /reservas/{id}/estado` | ReservaController | Cambiar `estado_reserva` |
-| `GET /clientes/estadisticas` | ClienteController | KPIs: total, enCasaHoy, frecuentes |
-| `GET /estadias/resumen-checkout` | EstadiaController | Summary cards CheckoutView |
+| `GET /actuator/health` | **Público** | Salud resumida (`UP`/`DOWN`), sin detalles. La consulta el monitor externo de disponibilidad |
+| `GET /actuator/metrics`, `/actuator/info` | ADMINISTRADOR | Métricas del proceso |
+| `GET /api/v1/monitoreo/estado` | ADMINISTRADOR | Métricas con su umbral y estado (NORMAL / ADVERTENCIA / CRÍTICO) |
+| `GET /api/v1/monitoreo/eventos` | ADMINISTRADOR | Historial de eventos abiertos y cerrados |
+| `GET /api/v1/monitoreo/indicadores` | ADMINISTRADOR | Disponibilidad, MTTD y MTTR medidos |
 
-El endpoint `GET /{id}/saldo` fue mejorado para devolver todos los campos: `idEstadia`, `totalAlojamiento`, `totalConsumos`, `totalPagos`, `saldoPendiente`.
+`MonitoreoService` revisa cada 5 minutos (`app.monitoreo.revision-cron`) seis métricas —latencia de
+la base, pool de Hikari, memoria, retraso del job de liberación, errores 5xx y tiempo encendido— y
+**abre o cierra eventos solo** en la tabla `evento_monitoreo` (V33). Los umbrales se configuran con
+variables `MON_*`. Panel en **Administración › Monitoreo** (`/monitoreo`).
+
+---
+
+## Documentación académica — fuera del repositorio
+
+Los informes de los avances y los anexos del curso **no se versionan aquí**: este repositorio es
+código. Viven en `../documentacion-avances/`, junto al repo:
+
+```
+Integrador2/
+├── Huerto-Hostel/              ← este repositorio
+├── documentacion-avances/      ← informes y anexos del curso
+│   ├── SEgundo AVANCE/
+│   ├── Tercer avance/
+│   └── Entregables-Tercer-Avance/   ← planes de monitoreo, continuidad, incidentes y gestión
+└── respaldos-huerto-hostel/    ← copias de la base (datos personales)
+```
+
+`.gitignore` bloquea `docs/` y cualquier carpeta cuyo nombre contenga «avance», para que no
+vuelvan a entrar por descuido.
+
+> `SEgundo AVANCE/` estuvo versionada entre el 3 y el 29 de noviembre: sigue en el **historial**
+> de GitHub aunque ya no esté en el árbol de trabajo. Sacarla del historial exigiría reescribirlo
+> y forzar el push; como son documentos del curso y no credenciales, se dejó así.
+
+## Herramientas (`tools/`)
+
+`Respaldo.java` genera el respaldo de datos en sentencias `INSERT` y `ProbarRespaldo.java` comprueba
+que restaura (lo aplica dentro de una transacción y hace `ROLLBACK`). Ver `tools/LEEME.md`.
+
+> `npx supabase db dump` **no sirve en este equipo**: la CLI ejecuta `pg_dump` dentro de un
+> contenedor y falla si Docker no está corriendo. Tampoco hay `pg_dump` ni `psql` instalados.
+
+**Los respaldos se guardan fuera del repositorio**: contienen datos personales de huéspedes.
+`.gitignore` bloquea `respaldo-*.sql`, `backups/`, `*.sql.backup` y `*.dump` por si acaso.
+
+---
 
 ## Trabajo pendiente
 
-| Tarea | Prioridad |
+### Bloqueante para la demostración
+
+| Tarea | Nota |
 |---|---|
-| Deploy backend en Render | Media |
-| Deploy frontend en Vercel | Media |
-| Mover credenciales de BD a env vars reales (quitar defaults en application.yml) | Media |
-| JUnit: SaldoCalculationTest, CheckoutTransactionTest, JwtServiceTest | Media |
-| Colección Postman con flujo completo | Baja |
-| Módulos admin: UsuariosView, ServiciosView, ReportesView | Baja |
+| Orígenes autorizados en Google Cloud | Hoy «Continuar con Google» falla. Añadir el dominio de Vercel y `localhost:5173`/`:5175` |
+| Entrar al sistema la semana previa | Supabase pausa el proyecto tras 7 días sin actividad **en la base** |
+
+### Funciona en el código, apagado en producción (faltan variables en Render)
+
+| Variable | Consecuencia si falta |
+|---|---|
+| `BREVO_API_KEY`, `MAIL_FROM` | Recuperar contraseña no envía ningún correo. El endpoint responde igual («si el correo existe, te enviamos un enlace»), así que el fallo es silencioso: solo se ve como WARN en el log |
+| `WEB_URL` | Toma `localhost:5173`: el enlace del correo quedaría roto |
+
+Las tres están declaradas en `render.yaml` con `sync: false`; hay que escribir el valor en el
+dashboard de Render.
+
+> Los datos del hotel (RUC, dirección, teléfono) **ya no son variables de entorno**: desde la
+> migración `V34` viven en la tabla `configuracion_hotel` y se editan en **Administración →
+> Configuración → Datos del hotel**. Falta cargar los reales: hoy están los valores sembrados.
+
+### Operación y despliegue
+
+| Tarea | Nota |
+|---|---|
+| Monitor externo de disponibilidad contra `/actuator/health` | Requiere desplegar antes: el endpoint solo existe en el código nuevo |
+| `healthCheckPath: /actuator/health` en `render.yaml` | Para que Render reinicie solo el servicio si deja de responder |
+| Subir el respaldo a un almacenamiento fuera de Supabase | Al borrar un proyecto, el proveedor elimina también sus copias |
+| Restauración completa cronometrada en una base nueva | Es lo único que mide el RTO de verdad (Supabase Free permite 2 proyectos y se usa 1) |
+| Separar la base de desarrollo de la de producción | Hoy comparten instancia: probar en local escribe en producción |
+
+### Pendiente de decidir
+
+| Tarea | Nota |
+|---|---|
+| Reservas por hora | No está en los 36 RF: es alcance nuevo. Si no entra, declararlo fuera de alcance en el informe |
+
+### Documentación
+
+Completar en los cuatro anexos de `docs/`: nombres de los responsables, capturas de pantalla y las
+preguntas de reflexión individuales.
