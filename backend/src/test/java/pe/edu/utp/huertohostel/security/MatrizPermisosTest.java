@@ -72,6 +72,9 @@ class MatrizPermisosTest {
         m.put("POST /api/v1/auth/login", PUBLICO);
         m.put("POST /api/v1/auth/google", PUBLICO);
         m.put("GET /api/v1/auth/opciones", PUBLICO);
+        m.put("POST /api/v1/auth/recuperar", PUBLICO);
+        m.put("GET /api/v1/auth/restablecer", PUBLICO);
+        m.put("POST /api/v1/auth/restablecer", PUBLICO);
         // Cualquier sesion abierta (la clave temporal solo permite esta ruta); el filtro JWT exige estar autenticado
         m.put("POST /api/v1/auth/cambiar-password", PUBLICO);
         m.put("GET /api/v1/ping", PUBLICO);

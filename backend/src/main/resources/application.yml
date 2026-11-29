@@ -68,6 +68,17 @@ app:
   turnstile:
     secret: ${TURNSTILE_SECRET:}
 
+  # Correos (recuperar contrasena) con la API de Brevo. Sin clave no se envia nada.
+  correo:
+    brevo-api-key: ${BREVO_API_KEY:}
+    remitente: ${MAIL_FROM:}
+    remitente-nombre: ${MAIL_FROM_NAME:El Huerto Hostel}
+    # Solo en local: sin Brevo, escribe el correo (con el enlace) en el log. Nunca en produccion.
+    mostrar-en-log: ${CORREO_EN_LOG:false}
+
+  # Direccion publica de la web del huesped (para armar los enlaces de los correos), sin "/" final.
+  web-url: ${WEB_URL:http://localhost:5173}
+
   decolecta:
     api-key: ${DECOLECTA_API_KEY}
     base-url: https://api.decolecta.com

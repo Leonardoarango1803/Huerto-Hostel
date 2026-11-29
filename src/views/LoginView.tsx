@@ -37,7 +37,7 @@ const TEXTOS = {
     placeholderUsuario: "El correo con el que reservaste",
     ayuda: [
       "Entra con el correo que usaste al reservar o con el usuario que te dio recepción.",
-      "¿Olvidaste tu contraseña? Pídela en recepción, o entra con Google si reservaste con ese correo.",
+      "¿Olvidaste tu contraseña? Créala de nuevo en «Mi cuenta» › «¿Olvidaste tu contraseña?», o entra con Google si reservaste con ese correo.",
       "¿Primera vez? Tu cuenta se crea con tu primera reserva.",
     ],
   },

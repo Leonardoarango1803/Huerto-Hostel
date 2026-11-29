@@ -64,6 +64,8 @@ const WEB =
         Detalle: pantalla(() => import("./views/web/DetalleWeb"), "DetalleWeb"),
         Reservar: pantalla(() => import("./views/web/ReservarWeb"), "ReservarWeb"),
         Ingresar: pantalla(() => import("./views/web/IngresarWeb"), "IngresarWeb"),
+        Recuperar: pantalla(() => import("./views/web/RecuperarClaveWeb"), "RecuperarWeb"),
+        Restablecer: pantalla(() => import("./views/web/RecuperarClaveWeb"), "RestablecerWeb"),
         Portal: pantalla(() => import("./views/web/PortalWeb"), "PortalWeb"),
       };
 
@@ -145,6 +147,9 @@ export function App() {
             <Route path="/registro" element={<Navigate to="/ingresar" replace />} />
             {/* El huesped entra y usa su portal sin salir de la web (misma cabecera y pie). */}
             <Route path="/ingresar" element={<WEB.Ingresar />} />
+            {/* Olvide mi contrasena (huespedes): pedir el enlace y abrirlo desde el correo. */}
+            <Route path="/recuperar" element={<WEB.Recuperar />} />
+            <Route path="/restablecer" element={<WEB.Restablecer />} />
             <Route path="/portal" element={<WEB.Portal />} />
           </>
         ) : (

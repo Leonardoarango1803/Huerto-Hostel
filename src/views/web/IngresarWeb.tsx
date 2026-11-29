@@ -124,7 +124,7 @@ export function IngresarWeb() {
 
             <div className="flex flex-col gap-1.5 text-[13px] leading-relaxed text-slate-600 bg-arena rounded-2xl px-4 py-3">
               <span><strong className="text-tinta">¿Primera vez?</strong> {googleDisponible ? "Con «Continuar con Google» tu cuenta queda lista al instante. También se crea al " : "Tu cuenta se crea al "}<Link to="/hospedaje" className="font-bold text-huerto">hacer tu primera reserva</Link>.</span>
-              <span>¿Olvidaste tu contraseña? Pídela en recepción{googleDisponible ? ", o entra con Google si reservaste con ese correo" : ""}.</span>
+              <span>¿Olvidaste tu contraseña? <Link to="/recuperar" className="font-bold text-huerto">Créala de nuevo con tu correo</Link>{googleDisponible ? ", o entra con Google si reservaste con ese correo" : ""}.</span>
             </div>
           </div>
         </div>
