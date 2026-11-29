@@ -5,6 +5,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.lang.NonNull;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import pe.edu.utp.huertohostel.entity.ConfiguracionHotel;
 import pe.edu.utp.huertohostel.entity.Cliente;
 import pe.edu.utp.huertohostel.entity.ConsumoEstadia;
 import pe.edu.utp.huertohostel.entity.Empleado;
@@ -47,35 +48,20 @@ public class ComprobanteService {
     private final PagoRepository pagoRepository;
     private final MovimientoCajaRepository movimientoCajaRepository;
     private final UsuarioActualService usuarioActualService;
-    private final String hotelNombre;
-    private final String hotelRuc;
-    private final String hotelDireccion;
-    private final String hotelTelefono;
-    private final String hotelCorreo;
-    private final String mensajePie;
+    private final ConfiguracionHotelService configuracionHotelService;
 
     public ComprobanteService(EstadiaRepository estadiaRepository,
                               ConsumoEstadiaRepository consumoRepository,
                               PagoRepository pagoRepository,
                               MovimientoCajaRepository movimientoCajaRepository,
                               UsuarioActualService usuarioActualService,
-                              @Value("${app.hotel.nombre:El Huerto Hostel}") String hotelNombre,
-                              @Value("${app.hotel.ruc:}") String hotelRuc,
-                              @Value("${app.hotel.direccion:}") String hotelDireccion,
-                              @Value("${app.hotel.telefono:}") String hotelTelefono,
-                              @Value("${app.hotel.correo:}") String hotelCorreo,
-                              @Value("${app.hotel.mensaje-pie:Gracias por su visita}") String mensajePie) {
+                              ConfiguracionHotelService configuracionHotelService) {
         this.estadiaRepository = estadiaRepository;
         this.consumoRepository = consumoRepository;
         this.pagoRepository = pagoRepository;
         this.movimientoCajaRepository = movimientoCajaRepository;
         this.usuarioActualService = usuarioActualService;
-        this.hotelNombre = hotelNombre;
-        this.hotelRuc = hotelRuc;
-        this.hotelDireccion = hotelDireccion;
-        this.hotelTelefono = hotelTelefono;
-        this.hotelCorreo = hotelCorreo;
-        this.mensajePie = mensajePie;
+        this.configuracionHotelService = configuracionHotelService;
     }
 
     /** Numero visible del comprobante: CE-000044 para la estadia 44. */
@@ -176,14 +162,16 @@ public class ComprobanteService {
         return r;
     }
 
+    /** Se leen en cada emision: si el administrador corrige el RUC, el siguiente ticket ya lo lleva. */
     private Map<String, Object> hotel() {
+        ConfiguracionHotel c = configuracionHotelService.obtener();
         Map<String, Object> h = new LinkedHashMap<>();
-        h.put("nombre", hotelNombre);
-        h.put("ruc", vacioANulo(hotelRuc));
-        h.put("direccion", vacioANulo(hotelDireccion));
-        h.put("telefono", vacioANulo(hotelTelefono));
-        h.put("correo", vacioANulo(hotelCorreo));
-        h.put("mensajePie", vacioANulo(mensajePie));
+        h.put("nombre", c.getNombre());
+        h.put("ruc", vacioANulo(c.getRuc()));
+        h.put("direccion", vacioANulo(c.getDireccion()));
+        h.put("telefono", vacioANulo(c.getTelefono()));
+        h.put("correo", vacioANulo(c.getCorreo()));
+        h.put("mensajePie", vacioANulo(c.getMensajePie()));
         return h;
     }
 

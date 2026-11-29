@@ -38,6 +38,10 @@ server:
   port: ${PORT:8091}
 
 app:
+  # Los datos del hotel (nombre, RUC, direccion, telefono, correo y mensaje del pie) YA NO son
+  # variables de entorno: viven en la tabla `configuracion_hotel` (V34) y se editan desde
+  # Administracion > Configuracion. Poner HOTEL_* en Render no tendria ningun efecto.
+
   # Monitoreo del servicio (Lab 15). Umbrales a partir de los cuales se abre un evento:
   # ADVERTENCIA avisa, CRITICO cuenta como indisponibilidad para el calculo de disponibilidad.
   monitoreo:
@@ -67,14 +71,6 @@ app:
   cors:
     allowed-origins: ${FRONTEND_URL:http://localhost:5173}
 
-  # Datos que salen en el comprobante de la estadia (los vacios no se imprimen)
-  hotel:
-    nombre: ${HOTEL_NOMBRE:El Huerto Hostel}
-    ruc: ${HOTEL_RUC:}
-    direccion: ${HOTEL_DIRECCION:}
-    telefono: ${HOTEL_TELEFONO:}
-    correo: ${HOTEL_CORREO:}
-    mensaje-pie: ${HOTEL_MENSAJE_PIE:Gracias por su visita}
 
   caja:
     # Efectivo en caja a partir del cual se avisa que conviene retirar a custodia

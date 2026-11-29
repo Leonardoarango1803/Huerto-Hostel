@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
-import { Plus, Pencil } from "lucide-react";
+import { Plus, Pencil, Building2, Save } from "lucide-react";
 import api from "../api/axiosConfig";
+import { configuracionApi, type ConfiguracionHotel } from "../api/configuracion";
 import {
   Button, Badge, KpiCard, LoadingState, AlertBanner,
   FormModal, FormField, Input, Select,
@@ -27,6 +28,42 @@ export function ConfiguracionView() {
   const [form, setForm] = useState({ ...EMPTY_FORM });
   const [formLoading, setFormLoading] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
+
+  // Datos del hotel que se imprimen en el comprobante (tabla configuracion_hotel).
+  const [hotel, setHotel] = useState<ConfiguracionHotel>({ nombre: "" });
+  const [hotelCargando, setHotelCargando] = useState(true);
+  const [hotelGuardando, setHotelGuardando] = useState(false);
+  const [hotelError, setHotelError] = useState<string | null>(null);
+  const [hotelOk, setHotelOk] = useState<string | null>(null);
+
+  useEffect(() => {
+    configuracionApi
+      .obtenerHotel()
+      .then(setHotel)
+      .catch(() => setHotelError("No se pudieron cargar los datos del hotel."))
+      .finally(() => setHotelCargando(false));
+  }, []);
+
+  async function guardarHotel() {
+    if (!hotel.nombre.trim()) {
+      setHotelError("El nombre del hotel es obligatorio.");
+      return;
+    }
+    setHotelGuardando(true);
+    setHotelError(null);
+    setHotelOk(null);
+    try {
+      setHotel(await configuracionApi.guardarHotel(hotel));
+      setHotelOk("Datos guardados. El próximo comprobante ya los lleva.");
+    } catch {
+      setHotelError("No se pudieron guardar los datos del hotel.");
+    } finally {
+      setHotelGuardando(false);
+    }
+  }
+
+  const campoHotel = (k: keyof ConfiguracionHotel) => (e: { target: { value: string } }) =>
+    setHotel((h) => ({ ...h, [k]: e.target.value }));
 
   useEffect(() => { cargar(); }, []);
 
@@ -170,6 +207,59 @@ export function ConfiguracionView() {
               ))}
             </tbody>
           </table>
+        )}
+      </div>
+
+      {/* Datos del hotel: salen impresos en el comprobante de estadía */}
+      <div className="bg-white rounded-2xl border border-[#EFE6D6] p-4">
+        <div className="flex items-center gap-2 mb-1">
+          <Building2 size={16} className="text-emerald-700" />
+          <h2 className="font-bold text-sm text-slate-800">Datos del hotel</h2>
+        </div>
+        <p className="text-[12px] text-slate-500 mb-3">
+          Aparecen impresos en el comprobante de estadía. Los campos que dejes vacíos simplemente
+          no se imprimen.
+        </p>
+
+        {hotelError && <AlertBanner type="error" message={hotelError} />}
+        {hotelOk && <AlertBanner type="success" message={hotelOk} />}
+
+        {hotelCargando ? (
+          <LoadingState />
+        ) : (
+          <>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <FormField label="Nombre comercial">
+                <Input value={hotel.nombre ?? ""} onChange={campoHotel("nombre")} placeholder="El Huerto Hostel" />
+              </FormField>
+              <FormField label="RUC">
+                <Input value={hotel.ruc ?? ""} onChange={campoHotel("ruc")} placeholder="20123456789" />
+              </FormField>
+              <FormField label="Dirección">
+                <Input value={hotel.direccion ?? ""} onChange={campoHotel("direccion")} placeholder="Av. Ejemplo 123, Ica" />
+              </FormField>
+              <FormField label="Teléfono">
+                <Input value={hotel.telefono ?? ""} onChange={campoHotel("telefono")} placeholder="956 123 456" />
+              </FormField>
+              <FormField label="Correo">
+                <Input value={hotel.correo ?? ""} onChange={campoHotel("correo")} placeholder="contacto@huertohostel.pe" />
+              </FormField>
+              <FormField label="Mensaje al pie del comprobante">
+                <Input value={hotel.mensajePie ?? ""} onChange={campoHotel("mensajePie")} placeholder="Gracias por su visita" />
+              </FormField>
+            </div>
+
+            <div className="flex items-center gap-3 mt-3">
+              <Button variant="primary" loading={hotelGuardando} icon={<Save size={13} />} onClick={guardarHotel}>
+                Guardar datos
+              </Button>
+              {hotel.fechaActualizacion && (
+                <span className="text-[12px] text-slate-500">
+                  Última actualización: {hotel.fechaActualizacion.slice(0, 16).replace("T", " ")}
+                </span>
+              )}
+            </div>
+          </>
         )}
       </div>
 

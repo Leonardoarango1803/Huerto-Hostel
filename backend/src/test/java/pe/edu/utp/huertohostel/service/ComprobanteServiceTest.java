@@ -4,6 +4,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import pe.edu.utp.huertohostel.entity.ConfiguracionHotel;
 import pe.edu.utp.huertohostel.entity.Cliente;
 import pe.edu.utp.huertohostel.entity.ConceptoPago;
 import pe.edu.utp.huertohostel.entity.ConsumoEstadia;
@@ -44,9 +45,17 @@ class ComprobanteServiceTest {
     @Mock pe.edu.utp.huertohostel.repository.MovimientoCajaRepository movimientoCajaRepository;
     @Mock UsuarioActualService usuarioActualService;
 
+    @Mock ConfiguracionHotelService configuracionHotelService;
+
+    /** Los datos del hotel ya no son variables de entorno: salen de la tabla configuracion_hotel. */
     private ComprobanteService servicio(String ruc) {
-        return new ComprobanteService(estadiaRepository, consumoRepository, pagoRepository, movimientoCajaRepository, usuarioActualService,
-                "El Huerto Hostel", ruc, "", "", "", "Gracias por su visita");
+        ConfiguracionHotel hotel = new ConfiguracionHotel();
+        hotel.setNombre("El Huerto Hostel");
+        hotel.setRuc(ruc);
+        hotel.setMensajePie("Gracias por su visita");
+        lenient().when(configuracionHotelService.obtener()).thenReturn(hotel);
+        return new ComprobanteService(estadiaRepository, consumoRepository, pagoRepository,
+                movimientoCajaRepository, usuarioActualService, configuracionHotelService);
     }
 
     private Estadia estadia(EstadoEstadia estado) {
