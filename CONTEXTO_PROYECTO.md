@@ -628,18 +628,19 @@ que restaura (lo aplica dentro de una transacción y hace `ROLLBACK`). Ver `tool
 
 | Tarea | Nota |
 |---|---|
-| Orígenes autorizados en Google Cloud | Hoy «Continuar con Google» falla. Añadir el dominio de Vercel y `localhost:5173`/`:5175` |
-| Entrar al sistema la semana previa | Supabase pausa el proyecto tras 7 días sin actividad **en la base** |
+| Confirmar «Continuar con Google» en el sitio publicado | Si no aparece el boton o falla al pulsarlo, faltan los origenes autorizados en Google Cloud: el dominio de Vercel y `localhost:5173`/`:5175`. No se pudo verificar de forma automatica (Google tampoco se deja manejar por un navegador automatizado) |
+| Entrar al sistema la semana previa | Supabase pausa el proyecto tras 7 dias sin actividad **en la base**. El workflow «Mantener activo» consulta cada 10 min de 07:00 a 00:00 un endpoint que toca la base, asi que esto esta cubierto de sobra |
 
-### Funciona en el código, apagado en producción (faltan variables en Render)
+### Verificado en producción el 01/12/2026
 
-| Variable | Consecuencia si falta |
-|---|---|
-| `BREVO_API_KEY`, `MAIL_FROM` | Recuperar contraseña no envía ningún correo. El endpoint responde igual («si el correo existe, te enviamos un enlace»), así que el fallo es silencioso: solo se ve como WARN en el log |
-| `WEB_URL` | Toma `localhost:5173`: el enlace del correo quedaría roto |
+`BREVO_API_KEY`, `MAIL_FROM` y `WEB_URL` ya están cargadas en Render, y el circuito completo de
+recuperar contraseña se probó de punta a punta: pedir el enlace, recibir el correo, cambiar la
+contraseña y entrar con la nueva. También se comprobó que `/actuator/health` responde `UP` y es
+público, y que monitoreo, configuración y `/actuator/metrics` devuelven 403 a quien no es
+administrador.
 
-Las tres están declaradas en `render.yaml` con `sync: false`; hay que escribir el valor en el
-dashboard de Render.
+Que el backend arranque con `ddl-auto: validate` prueba de paso que `V32`, `V33` y `V34` se
+aplicaron bien: si una entidad no cuadrara con su tabla, el servicio no levantaría.
 
 > Los datos del hotel (RUC, dirección, teléfono) **ya no son variables de entorno**: desde la
 > migración `V34` viven en la tabla `configuracion_hotel` y se editan en **Administración →
@@ -649,8 +650,8 @@ dashboard de Render.
 
 | Tarea | Nota |
 |---|---|
-| Monitor externo de disponibilidad contra `/actuator/health` | Requiere desplegar antes: el endpoint solo existe en el código nuevo |
-| `healthCheckPath: /actuator/health` en `render.yaml` | Para que Render reinicie solo el servicio si deja de responder |
+| ~~Buscar si hay OTRO servicio gratuito en el workspace de Render~~ **(resuelto el 01/12/2026)** | **Incidente confirmado: el backend estuvo caído del 25/11 al 01/12** (6 días) por agotarse las 750 horas gratuitas; el contador se reinicia el día 1. El workflow «Mantener activo» lo detectó: sus corridas del 29 y 30/11 fallaron en 154 s exactos (los 5 intentos de `curl` rebotaron al instante, que es lo que devuelve Render con el servicio suspendido) y la del 01/12 ya pasó. **Pero la cuenta no cuadra con un solo servicio:** del 1 al 25 de noviembre solo transcurren 576 horas de reloj, así que una instancia encendida 24/7 no puede gastar 750 h en ese plazo; harían falta ~1,3 instancias. Confirmado: había un segundo proyecto en el workspace y se eliminó el 01/12. Esquema definitivo desde el 02/12/2026: UptimeRobot **apagado** (su minimo de 5 min mantenia el servicio despierto 24/7) y el workflow «Mantener activo» cada 10 min **solo de 07:00 a 00:00** de Lima, mas cuatro comprobaciones diarias que avisan por correo. Consumo: 17 h/dia x 31 = ~527 h + ~11 h de vigilancia nocturna = **~540 h de 750 (72 %)**. **No crear otro servicio gratuito en este workspace**: el margen ya no lo admite. Por lo mismo se dejo `healthCheckPath` comentado en `render.yaml` |
+| Rehacer el cálculo de disponibilidad de noviembre | Con 6 días caídos de 30, la disponibilidad real del mes fue del **80 %**, no la que estime el Plan de Monitoreo. Conviene que el informe use el dato real y explique la causa |
 | Subir el respaldo a un almacenamiento fuera de Supabase | Al borrar un proyecto, el proveedor elimina también sus copias |
 | Restauración completa cronometrada en una base nueva | Es lo único que mide el RTO de verdad (Supabase Free permite 2 proyectos y se usa 1) |
 | Separar la base de desarrollo de la de producción | Hoy comparten instancia: probar en local escribe en producción |
@@ -663,5 +664,6 @@ dashboard de Render.
 
 ### Documentación
 
-Completar en los cuatro anexos de `docs/`: nombres de los responsables, capturas de pantalla y las
-preguntas de reflexión individuales.
+Los cuatro anexos **no viven en el repositorio** (se excluyen a propósito, ver `.gitignore`), sino en
+`Documents\Integrador2\documentacion-avances\Entregables-Tercer-Avance\`. Falta completar en ellos:
+nombres de los responsables, capturas de pantalla y las preguntas de reflexión individuales.

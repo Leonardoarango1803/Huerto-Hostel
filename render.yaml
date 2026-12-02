@@ -4,9 +4,17 @@ services:
     runtime: docker
     dockerfilePath: ./backend/Dockerfile
     dockerContext: ./backend
-    # Render consulta esta ruta para saber si el servicio quedo arriba tras un despliegue.
-    # Es publica y no revela detalles (application.yml: show-details: when-authorized).
-    healthCheckPath: /actuator/health
+    # healthCheckPath: /actuator/health
+    #
+    # Deliberadamente comentado mientras se siga en el plan gratuito. Render consultaria esta ruta
+    # de forma continua para saber si el servicio sigue arriba, y su documentacion no aclara si esas
+    # consultas cuentan como trafico entrante a efectos de la suspension por inactividad. Si
+    # contaran, el servicio no se dormiria nunca y volveria a consumir ~744 h de las 750: es
+    # exactamente lo que provoco INC-004 el 25/11/2026. Con el esquema actual (despierto de 07:00 a
+    # 00:00, ~540 h/mes) el margen es de ~210 h y no admite esa sorpresa.
+    #
+    # Es la primera configuracion a activar si algun dia se pasa a un plan de pago.
+    # Ver el Plan de Monitoreo, seccion 12, recomendacion 2.
     envVars:
       # --- Base de datos (Supabase) ---
       - key: DATABASE_URL
