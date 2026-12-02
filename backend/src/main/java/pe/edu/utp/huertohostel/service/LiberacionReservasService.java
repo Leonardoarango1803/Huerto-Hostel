@@ -57,11 +57,20 @@ public class LiberacionReservasService {
     private final Clock clock;
     private final BloqueoPorIncidencia bloqueoPorIncidencia;
     private final TransactionTemplate transaccion;
+    /** Cerrojo del camino de lectura: evita que dos peticiones corran a la vez. No es el sello. */
+    private final AtomicReference<Instant> ultimoIntento = new AtomicReference<>(Instant.EPOCH);
+    /** Sello de la ultima corrida que TERMINO BIEN. Es lo unico que mira el monitoreo. */
     private final AtomicReference<Instant> ultimaCorrida = new AtomicReference<>(Instant.EPOCH);
 
     /**
-     * Instante de la ultima corrida (Instant.EPOCH si aun no corrio). Lo consulta el monitoreo:
-     * si este proceso se detiene, las habitaciones quedan reservadas y nadie se entera.
+     * Instante de la ultima corrida que termino bien (Instant.EPOCH si aun no corrio ninguna).
+     * Lo consulta el monitoreo: si este proceso se detiene o falla una y otra vez, las
+     * habitaciones quedan reservadas y nadie se entera.
+     *
+     * <p>Se separa del cerrojo a proposito. Cuando los dos eran el mismo campo, el camino de
+     * lectura lo adelantaba al tomar su turno, antes de saber si la corrida iba a salir bien: una
+     * liberacion que fallara siempre quedaba registrada como reciente y la alarma nunca se
+     * encendia mientras alguien siguiera listando reservas.
      */
     public Instant ultimaCorrida() {
         return ultimaCorrida.get();
@@ -96,20 +105,29 @@ public class LiberacionReservasService {
      */
     public void liberarSiHaceFalta() {
         Instant ahora = clock.instant();
-        Instant previa = ultimaCorrida.get();
+        Instant previa = ultimoIntento.get();
         if (Duration.between(previa, ahora).compareTo(MINIMO_ENTRE_CORRIDAS) < 0) {
             return;
         }
-        if (!ultimaCorrida.compareAndSet(previa, ahora)) {
+        if (!ultimoIntento.compareAndSet(previa, ahora)) {
             return; // otra peticion ya la esta corriendo
         }
         ejecutarSinRomper();
     }
 
-    /** Una falla aqui nunca debe tumbar una lectura de reservas o habitaciones. */
+    /**
+     * Una falla aqui nunca debe tumbar una lectura de reservas o habitaciones.
+     *
+     * <p>El sello se marca al terminar bien, y es el unico sitio donde se marca: antes solo lo
+     * hacia {@link #liberarSiHaceFalta()} al tomar su turno, de modo que la corrida programada
+     * trabajaba sin dejar rastro y el monitoreo la daba por detenida para siempre. Se marca
+     * <b>solo si la corrida termino bien</b>: si falla una y otra vez, el proceso no esta
+     * cumpliendo su trabajo y la alarma debe seguir encendida.
+     */
     private void ejecutarSinRomper() {
         try {
             int liberadas = liberarVencidas();
+            ultimaCorrida.set(clock.instant());
             if (liberadas > 0) {
                 log.info("Reservas liberadas automaticamente: {}", liberadas);
             }

@@ -291,6 +291,57 @@ class LiberacionReservasServiceTest {
         assertDoesNotThrow(() -> servicio(reloj("2026-11-01T15:00:00Z", LIMA)).liberarSiHaceFalta());
     }
 
+    // ------------------------------------------------------------------ el sello que lee el monitoreo
+
+    @Test
+    void antesDeLaPrimeraCorridaElSelloSigueEnEpoch() {
+        assertEquals(Instant.EPOCH, servicio(reloj("2026-11-01T15:00:00Z", LIMA)).ultimaCorrida());
+    }
+
+    /**
+     * Regresion: la corrida programada trabajaba sin dejar rastro, porque solo el camino de
+     * lectura tocaba el sello. El monitoreo la daba por detenida desde el arranque y mantenia
+     * una alarma critica encendida para siempre, que ademas contaminaba la disponibilidad.
+     */
+    @Test
+    void laCorridaProgramadaDejaRastroParaElMonitoreo() {
+        Instant ahora = Instant.parse("2026-11-01T15:00:00Z");
+        LiberacionReservasService servicio = servicio(reloj("2026-11-01T15:00:00Z", LIMA));
+
+        servicio.liberarProgramado();
+
+        assertEquals(ahora, servicio.ultimaCorrida());
+    }
+
+    @Test
+    void laCorridaAlLeerTambienDejaRastro() {
+        Instant ahora = Instant.parse("2026-11-01T15:00:00Z");
+        LiberacionReservasService servicio = servicio(reloj("2026-11-01T15:00:00Z", LIMA));
+
+        servicio.liberarSiHaceFalta();
+
+        assertEquals(ahora, servicio.ultimaCorrida());
+    }
+
+    /**
+     * Una corrida que falla no cuenta como corrida: si contara, bastaria con que alguien siguiera
+     * listando reservas para que la alarma no se encendiera nunca.
+     */
+    @ParameterizedTest(name = "camino: {0}")
+    @CsvSource({"programada", "al leer"})
+    void unaCorridaQueFallaNoAdelantaElSello(String camino) {
+        when(reservaRepository.findByEstadoReservaIn(any())).thenThrow(new RuntimeException("bd caida"));
+        LiberacionReservasService servicio = servicio(reloj("2026-11-01T15:00:00Z", LIMA));
+
+        if ("programada".equals(camino)) {
+            servicio.liberarProgramado();
+        } else {
+            servicio.liberarSiHaceFalta();
+        }
+
+        assertEquals(Instant.EPOCH, servicio.ultimaCorrida());
+    }
+
     // ------------------------------------------------------------------ apoyo
 
     /** Sin incidencias abiertas: el mock del repositorio responde false. */
