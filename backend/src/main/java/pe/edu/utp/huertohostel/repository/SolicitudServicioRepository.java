@@ -26,12 +26,25 @@ public interface SolicitudServicioRepository extends JpaRepository<SolicitudServ
      * estado salvo CANCELADA. Es lo que hay que avisar antes del check-out: contar solo las «sin
      * atender» dejaba escapar el caso peligroso, el de la que se atendio y nunca se cobro.
      */
+    default long contarCobrablesSinCargar(Integer idEstadia) {
+        return contarCobrablesSinCargarSalvo(idEstadia, EstadoSolicitud.CANCELADA);
+    }
+
+    /**
+     * El estado excluido va como PARAMETRO y no escrito en el HQL, a proposito. Un literal de enum
+     * dentro de la consulta ({@code s.estado <> ...EstadoSolicitud.CANCELADA}) lo traduce Hibernate
+     * a {@code 'CANCELADA'::EstadoSolicitud}, un cast al tipo con el nombre de la clase Java, que en
+     * Postgres no existe (el tipo se llama {@code estado_solicitud_enum}): la consulta arranca bien,
+     * se valida bien, y revienta con un 500 en cuanto alguien la ejecuta. Como parametro, Hibernate
+     * lo enlaza con el tipo nombrado de la columna, igual que el resto de consultas de esta clase.
+     */
     @Query("""
             SELECT COUNT(s) FROM SolicitudServicio s
             WHERE s.estadia.idEstadia = :idEstadia
               AND s.esCobrable = true
-              AND s.estado <> pe.edu.utp.huertohostel.entity.EstadoSolicitud.CANCELADA
+              AND s.estado <> :excluida
               AND NOT EXISTS (SELECT 1 FROM ConsumoEstadia c WHERE c.solicitud = s)
             """)
-    long contarCobrablesSinCargar(@Param("idEstadia") Integer idEstadia);
+    long contarCobrablesSinCargarSalvo(@Param("idEstadia") Integer idEstadia,
+                                       @Param("excluida") EstadoSolicitud excluida);
 }
