@@ -39,6 +39,7 @@ const MODULOS_PERSONAL: Partial<Record<Modulo, Pantalla>> =
         limpieza: pantalla(() => import("./views/LimpiezaView"), "LimpiezaView"),
         incidencias: pantalla(() => import("./views/IncidenciasView"), "IncidenciasView"),
         solicitudes: pantalla(() => import("./views/SolicitudesView"), "SolicitudesView"),
+        mesaAyuda: pantalla(() => import("./views/MesaAyudaView"), "MesaAyudaView"),
         caja: pantalla(() => import("./views/CajaView"), "CajaView"),
         servicios: pantalla(() => import("./views/ServiciosView"), "ServiciosView"),
         inventario: pantalla(() => import("./views/InventarioView"), "InventarioView"),

@@ -22,6 +22,7 @@ import {
   Wrench,
   Wallet,
   ConciergeBell,
+  LifeBuoy,
   Receipt,
   Utensils,
   Activity,
@@ -48,6 +49,7 @@ const ITEMS: Record<Modulo, { label: string; icon: React.ElementType }> = {
   limpieza: { label: "Limpieza", icon: Sparkles },
   incidencias: { label: "Incidencias", icon: Wrench },
   solicitudes: { label: "Solicitudes", icon: ConciergeBell },
+  mesaAyuda: { label: "Mesa de ayuda", icon: LifeBuoy },
   caja: { label: "Caja", icon: Wallet },
   servicios: { label: "Productos y servicios", icon: Coffee },
   inventario: { label: "Inventario", icon: Package },
@@ -66,7 +68,7 @@ const GRUPOS: { titulo: string; tituloEquipo?: string; modulos: Modulo[] }[] = [
   { titulo: "Servicios", modulos: ["consumos", "comandas", "solicitudes"] },
   { titulo: "Dinero", modulos: ["caja", "pagos", "reportes"] },
   { titulo: "Operación", modulos: ["limpieza", "incidencias", "inventario"] },
-  { titulo: "Administración", tituloEquipo: "Mi equipo", modulos: ["servicios", "usuarios", "turnos", "configuracion", "monitoreo"] },
+  { titulo: "Administración", tituloEquipo: "Mi equipo", modulos: ["mesaAyuda", "servicios", "usuarios", "turnos", "configuracion", "monitoreo"] },
 ];
 
 const PERFILES: Record<Rol, { label: string; area: string }> = {

@@ -161,6 +161,20 @@ class MatrizPermisosTest {
         // Pagos
         m.put("POST /api/v1/pagos", COBRO);
         m.put("POST /api/v1/pagos/pasarela/simular", PASARELA);
+        // Corregir un cobro mal registrado lo autoriza y lo ejecuta el administrador: el cajero que
+        // se equivoco lo escala, no recibe un acceso prestado. El historial si lo ve quien cobra.
+        m.put("POST /api/v1/pagos/{idPago}/anular", SOLO_ADMIN);
+        m.put("GET /api/v1/pagos/anulados", COBRO);
+
+        // Mesa de ayuda interna: cualquier trabajador pide y consulta (el servicio le recorta la
+        // bandeja a lo suyo), pero decidir es del administrador y de nadie mas.
+        m.put("GET /api/v1/mesa-ayuda", PERSONAL);
+        m.put("GET /api/v1/mesa-ayuda/resumen", PERSONAL);
+        m.put("POST /api/v1/mesa-ayuda", PERSONAL);
+        m.put("POST /api/v1/mesa-ayuda/{id}/cancelar", PERSONAL);
+        m.put("POST /api/v1/mesa-ayuda/{id}/aprobar", SOLO_ADMIN);
+        m.put("POST /api/v1/mesa-ayuda/{id}/rechazar", SOLO_ADMIN);
+        m.put("POST /api/v1/mesa-ayuda/{id}/atender", SOLO_ADMIN);
 
         // Cocina y bar
         for (String ruta : List.of("GET /api/v1/comandas", "GET /api/v1/comandas/{id}",

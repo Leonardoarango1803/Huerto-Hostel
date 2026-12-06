@@ -29,6 +29,7 @@ export type Modulo =
   | "limpieza"
   | "incidencias"
   | "solicitudes"
+  | "mesaAyuda"
   | "caja"
   | "servicios"
   | "inventario"
@@ -52,6 +53,7 @@ export const RUTA: Record<Modulo, string> = {
   limpieza: "/limpieza",
   incidencias: "/incidencias",
   solicitudes: "/solicitudes",
+  mesaAyuda: "/mesa-de-ayuda",
   caja: "/caja",
   servicios: "/servicios",
   inventario: "/inventario",
@@ -70,14 +72,14 @@ export const MODULOS_POR_ROL: Record<Rol, Modulo[]> = {
   ADMINISTRADOR: TODOS_LOS_MODULOS.filter((m) => m !== "portal"),
   RECEPCIONISTA: [
     "dashboard", "reservas", "huespedes", "habitaciones", "checkin", "consumos", "pagos", "checkout",
-    "comandas", "limpieza", "incidencias", "caja", "solicitudes", "turnos",
+    "comandas", "limpieza", "incidencias", "caja", "solicitudes", "mesaAyuda", "turnos",
   ],
   // Dinero y consulta: cobra y arquea, consulta lo necesario para cobrar. No crea reservas ni hace check-in.
-  CAJERO: ["dashboard", "caja", "pagos", "checkout", "reservas", "huespedes", "habitaciones", "consumos", "turnos"],
-  COCINA: ["dashboard", "comandas", "inventario", "turnos"],
-  BAR: ["dashboard", "comandas", "inventario", "turnos"],
+  CAJERO: ["dashboard", "caja", "pagos", "checkout", "reservas", "huespedes", "habitaciones", "consumos", "mesaAyuda", "turnos"],
+  COCINA: ["dashboard", "comandas", "inventario", "mesaAyuda", "turnos"],
+  BAR: ["dashboard", "comandas", "inventario", "mesaAyuda", "turnos"],
   // Housekeeping ve solo los insumos de limpieza (el backend le recorta la lista).
-  HOUSEKEEPING: ["dashboard", "limpieza", "incidencias", "solicitudes", "inventario", "turnos"],
+  HOUSEKEEPING: ["dashboard", "limpieza", "incidencias", "solicitudes", "inventario", "mesaAyuda", "turnos"],
   CLIENTE: ["portal"],
 };
 
@@ -85,7 +87,7 @@ export const MODULOS_POR_ROL: Record<Rol, Modulo[]> = {
 export const ETIQUETA_MODULO: Record<Modulo, string> = {
   dashboard: "Panel", reservas: "Reservas", huespedes: "Huespedes", habitaciones: "Habitaciones", checkin: "Check-in",
   consumos: "Consumos y servicios", pagos: "Pagos", checkout: "Check-out", comandas: "Comandas", limpieza: "Limpieza",
-  incidencias: "Incidencias", solicitudes: "Solicitudes", caja: "Caja", servicios: "Productos y servicios",
+  incidencias: "Incidencias", solicitudes: "Solicitudes", mesaAyuda: "Mesa de ayuda", caja: "Caja", servicios: "Productos y servicios",
   inventario: "Inventario", usuarios: "Usuarios", turnos: "Turnos", reportes: "Reportes",
   configuracion: "Configuracion", monitoreo: "Monitoreo del servicio", portal: "Portal del huesped",
 };
@@ -106,7 +108,8 @@ export type Accion =
   | "operarCaja"
   | "cargarSolicitudAlFolio"
   | "registrarEquipaje"
-  | "gestionarInventario";
+  | "gestionarInventario"
+  | "decidirSolicitudInterna";
 
 const RECEPCION: Rol[] = ["ADMINISTRADOR", "RECEPCIONISTA"];
 const COBRO: Rol[] = ["ADMINISTRADOR", "RECEPCIONISTA", "CAJERO"];
@@ -132,6 +135,8 @@ export const ACCIONES: Record<Accion, Rol[]> = {
   registrarEquipaje: RECEPCION,
   // Alta y edicion de insumos, recetas y proveedores. Cocina, bar y housekeeping solo mueven stock.
   gestionarInventario: ["ADMINISTRADOR"],
+  // Aprobar o rechazar una peticion de la mesa de ayuda interna. Pedir puede cualquiera; decidir no.
+  decidirSolicitudInterna: ["ADMINISTRADOR"],
 };
 
 /**

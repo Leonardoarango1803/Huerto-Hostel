@@ -1,7 +1,11 @@
 import { useState, useEffect } from "react";
-import { CreditCard, Search, CheckCircle, AlertCircle, DollarSign } from "lucide-react";
+import { useNavigate } from "react-router-dom";
+import { Ban, ChevronDown, ChevronRight, CreditCard, LifeBuoy, Search, CheckCircle, AlertCircle, DollarSign } from "lucide-react";
 import api from "../api/axiosConfig";
 import { pasarelaApi } from "../api/caja";
+import { pagosApi, type PagoAnulado } from "../api/pagos";
+import { AnularPagoModal } from "./pagos/AnularPagoModal";
+import { useAuth } from "../context/AuthContext";
 import { AVISO_CAJA_CERRADA, useCaja } from "../context/CajaContext";
 import { esCajaCerrada, mensajeDeError } from "../api/errores";
 import { ETIQUETA } from "./reportes/formatos";
@@ -35,11 +39,18 @@ const METODOS_PAGO = ["EFECTIVO", "YAPE_PLIN", "TARJETA_POS", "PASARELA_ONLINE",
 const CONCEPTOS_PAGO = ["ADELANTO_RESERVA", "PAGO_PARCIAL_ESTADIA", "LIQUIDACION_CHECKOUT"];
 
 export function PagosView() {
+  const { user } = useAuth();
+  const navegar = useNavigate();
+  // Corregir un cobro mal registrado es del administrador: el cajero que se equivoco lo escala.
+  const esAdmin = user?.role === "ADMINISTRADOR";
   const [estadias, setEstadias] = useState<Estadia[]>([]);
   const [selectedEstadia, setSelectedEstadia] = useState<Estadia | null>(null);
   const [saldo, setSaldo] = useState<number | null>(null);
   const { cajaCerrada, refrescar: refrescarCaja } = useCaja();
   const [pagos, setPagos] = useState<Pago[]>([]);
+  const [anulados, setAnulados] = useState<PagoAnulado[]>([]);
+  const [aAnular, setAAnular] = useState<Pago | null>(null);
+  const [verAnulados, setVerAnulados] = useState(false);
   const [searchTerm, setSearchTerm] = useState("");
   const [form, setForm] = useState({
     monto: "",
@@ -65,15 +76,19 @@ export function PagosView() {
     setSelectedEstadia(e);
     setSaldo(null);
     setPagos([]);
+    setAnulados([]);
+    setVerAnulados(false);
     setMensaje(null);
     setLoadingSaldo(true);
     try {
-      const [saldoRes, pagosRes] = await Promise.all([
+      const [saldoRes, pagosRes, anuladosRes] = await Promise.all([
         api.get<SaldoResponse>(`/api/v1/estadias/${e.idEstadia}/saldo`),
         api.get<Pago[]>(`/api/v1/reservas/${e.reserva?.idReserva}/pagos`),
+        pagosApi.anuladosDeEstadia(e.idEstadia),
       ]);
       setSaldo(saldoRes.data.saldoPendiente);
       setPagos(pagosRes.data);
+      setAnulados(anuladosRes);
     } catch {
       setMensaje({ tipo: "error", texto: "Error al cargar saldo o pagos." });
     } finally {
@@ -111,9 +126,28 @@ export function PagosView() {
     }
   };
 
+  /**
+   * Quien no es administrador no puede anular: lo pide por la mesa de ayuda. Se lleva el pago ya
+   * escrito para que no tenga que copiarlo a mano y la referencia salga siempre igual.
+   */
+  const pedirCorreccion = (p: Pago) => {
+    navegar("/mesa-de-ayuda", {
+      state: {
+        prefill: {
+          tipo: "CORRECCION_COBRO",
+          prioridad: "ALTA",
+          asunto: `Corregir el pago #${p.idPago} de S/ ${Number(p.monto).toFixed(2)}`,
+          referencia: `Pago #${p.idPago}`,
+          monto: String(p.monto ?? ""),
+        },
+      },
+    });
+  };
+
   const refrescarSaldoYPagos = async (idEstadia: number, idReserva?: number) => {
     const saldoRes = await api.get<SaldoResponse>(`/api/v1/estadias/${idEstadia}/saldo`);
     setSaldo(saldoRes.data.saldoPendiente);
+    setAnulados(await pagosApi.anuladosDeEstadia(idEstadia));
     if (idReserva) {
       const pagosRes = await api.get<Pago[]>(`/api/v1/reservas/${idReserva}/pagos`);
       setPagos(pagosRes.data);
@@ -425,6 +459,7 @@ export function PagosView() {
                         <th className="p-3">Método</th>
                         <th className="p-3">Comprobante</th>
                         <th className="p-3 text-right">Monto</th>
+                        <th className="p-3" />
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100">
@@ -447,12 +482,67 @@ export function PagosView() {
                           <td className="p-3 text-right font-bold text-slate-900">
                             S/ {p.monto?.toFixed(2)}
                           </td>
+                          <td className="p-3 text-right">
+                            {esAdmin ? (
+                              <button onClick={() => setAAnular(p)} aria-label={`Anular pago ${p.idPago}`}
+                                className="text-[12px] font-semibold text-red-700 hover:text-red-900 inline-flex items-center gap-1">
+                                <Ban size={11} /> Anular
+                              </button>
+                            ) : (
+                              <button onClick={() => pedirCorreccion(p)} aria-label={`Pedir correccion del pago ${p.idPago}`}
+                                className="text-[12px] font-semibold text-slate-500 hover:text-slate-800 inline-flex items-center gap-1">
+                                <LifeBuoy size={11} /> Pedir corrección
+                              </button>
+                            )}
+                          </td>
                         </tr>
                       ))}
                     </tbody>
                   </table>
                 )}
+
+                {anulados.length > 0 && (
+                  <div className="border-t border-slate-100">
+                    <button onClick={() => setVerAnulados((v) => !v)} aria-expanded={verAnulados}
+                      className="w-full flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50">
+                      {verAnulados ? <ChevronDown size={12} /> : <ChevronRight size={12} />} Pagos anulados ({anulados.length})
+                    </button>
+                    {verAnulados && (
+                      <table className="w-full text-left text-xs border-collapse">
+                        <tbody className="divide-y divide-slate-100">
+                          {anulados.map((a) => (
+                            <tr key={a.idAnulacion} className="bg-slate-50/50">
+                              <td className="p-3">
+                                <p className="font-semibold text-slate-600 line-through">S/ {Number(a.monto).toFixed(2)}</p>
+                                <p className="text-[12px] text-slate-400">
+                                  {ETIQUETA[a.metodoPago] ?? a.metodoPago} · {a.concepto?.replace(/_/g, " ")}
+                                </p>
+                              </td>
+                              <td className="p-3 text-slate-600">{a.motivo}</td>
+                              <td className="p-3 text-slate-400 text-[12px]">
+                                Registró {a.empleadoRegistra ? `${a.empleadoRegistra.nombres} ${a.empleadoRegistra.apellidos}`.trim() : "—"}<br />
+                                Anuló {a.empleadoAnula ? `${a.empleadoAnula.nombres} ${a.empleadoAnula.apellidos}`.trim() : "—"} · {a.fechaAnulacion?.slice(0, 16).replace("T", " ")}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    )}
+                  </div>
+                )}
               </div>
+
+              {aAnular && selectedEstadia && (
+                <AnularPagoModal pago={aAnular} onCerrar={() => setAAnular(null)}
+                  onError={(texto) => setMensaje({ tipo: "error", texto })}
+                  onHecho={async () => {
+                    const anulado = aAnular;
+                    setAAnular(null);
+                    setPagos((prev) => prev.filter((x) => x.idPago !== anulado.idPago));
+                    setMensaje({ tipo: "ok", texto: `Pago anulado: S/ ${Number(anulado.monto).toFixed(2)} salió de la cuenta del huésped.` });
+                    await refrescarSaldoYPagos(selectedEstadia.idEstadia, selectedEstadia.reserva?.idReserva);
+                  }} />
+              )}
             </>
           )}
         </div>

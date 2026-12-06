@@ -1,17 +1,25 @@
 package pe.edu.utp.huertohostel.service;
 
 import jakarta.persistence.EntityNotFoundException;
+import org.springframework.lang.NonNull;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import pe.edu.utp.huertohostel.entity.ConceptoPago;
+import pe.edu.utp.huertohostel.entity.Empleado;
+import pe.edu.utp.huertohostel.entity.EstadoEstadia;
+import pe.edu.utp.huertohostel.entity.EstadoTurno;
 import pe.edu.utp.huertohostel.entity.MetodoPago;
 import pe.edu.utp.huertohostel.entity.Estadia;
 import pe.edu.utp.huertohostel.entity.Pago;
+import pe.edu.utp.huertohostel.entity.PagoAnulado;
 import pe.edu.utp.huertohostel.entity.Reserva;
+import pe.edu.utp.huertohostel.entity.TurnoCaja;
 import pe.edu.utp.huertohostel.repository.EstadiaRepository;
+import pe.edu.utp.huertohostel.repository.PagoAnuladoRepository;
 import pe.edu.utp.huertohostel.repository.PagoRepository;
 import pe.edu.utp.huertohostel.repository.ReservaRepository;
+import pe.edu.utp.huertohostel.security.Roles;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -25,22 +33,31 @@ import java.util.UUID;
 @Transactional(readOnly = true)
 public class PagoService {
 
+    /** Lo que cabe en pago_anulado.motivo. */
+    private static final int LARGO_MOTIVO = 200;
+
     private final PagoRepository pagoRepository;
+    private final PagoAnuladoRepository pagoAnuladoRepository;
     private final EstadiaRepository estadiaRepository;
     private final ReservaRepository reservaRepository;
     private final CajaService cajaService;
     private final UsuarioActualService usuarioActualService;
+    private final AuditoriaGestionService auditoriaService;
 
     public PagoService(PagoRepository pagoRepository,
+                       PagoAnuladoRepository pagoAnuladoRepository,
                        EstadiaRepository estadiaRepository,
                        ReservaRepository reservaRepository,
                        CajaService cajaService,
-                       UsuarioActualService usuarioActualService) {
+                       UsuarioActualService usuarioActualService,
+                       AuditoriaGestionService auditoriaService) {
         this.pagoRepository = pagoRepository;
+        this.pagoAnuladoRepository = pagoAnuladoRepository;
         this.estadiaRepository = estadiaRepository;
         this.reservaRepository = reservaRepository;
         this.cajaService = cajaService;
         this.usuarioActualService = usuarioActualService;
+        this.auditoriaService = auditoriaService;
     }
 
     public List<Pago> listarPorReserva(Integer idReserva) {
@@ -192,5 +209,90 @@ public class PagoService {
         resultado.put("mensaje", "Pago aprobado por la pasarela simulada.");
         resultado.put("pago", guardado);
         return resultado;
+    }
+
+    // ------------------------------------------------------------------ correccion de un cobro
+
+    /**
+     * Anula un pago mal registrado: el cajero teclea 150 donde eran 15, se da cuenta y lo escala.
+     * Es la unica forma de corregir un cobro, porque la tabla pago no admite UPDATE. El pago se
+     * borra --asi todas las sumas del saldo dejan de contarlo sin tocar una sola consulta-- y
+     * queda la constancia en pago_anulado con lo que era y quien hizo que.
+     *
+     * <p>Solo el administrador, y solo mientras el turno de caja donde entro el pago siga ABIERTO:
+     * un arqueo cerrado o auditado no se cambia por detras. Tampoco despues del check-out, igual
+     * que con los consumos. Lo que no cumpla esas condiciones se resuelve por la bitacora de caja,
+     * que es donde el administrador cierra un descuadre dejando dicho como se resolvio.
+     */
+    @Transactional
+    public PagoAnulado anular(@NonNull Integer idPago, String motivo) {
+        exigirAdministrador();
+        String razon = motivo == null ? "" : motivo.trim();
+        if (razon.isEmpty()) {
+            throw new IllegalStateException(
+                    "Explica por que se anula el pago (monto equivocado, cobro duplicado...).");
+        }
+        if (razon.length() > LARGO_MOTIVO) {
+            throw new IllegalStateException("El motivo no puede pasar de " + LARGO_MOTIVO + " caracteres.");
+        }
+        Pago pago = pagoRepository.findById(idPago)
+                .orElseThrow(() -> new EntityNotFoundException("Pago no encontrado con id: " + idPago));
+
+        TurnoCaja turno = pago.getTurnoCaja();
+        if (turno == null) {
+            throw new IllegalStateException("Este pago lo hizo el huesped por la pasarela y no entro a ninguna caja: "
+                    + "la devolucion se gestiona con la pasarela, no se anula aqui.");
+        }
+        if (turno.getEstado() != EstadoTurno.ABIERTO) {
+            throw new IllegalStateException("El turno de caja #" + turno.getIdTurnoCaja() + " ya esta "
+                    + turno.getEstado() + ": su arqueo no se cambia por detras. Resuelvelo como diferencia "
+                    + "en la bitacora de caja.");
+        }
+        Estadia estadia = pago.getEstadia();
+        if (estadia != null && estadia.getEstadoEstadia() == EstadoEstadia.FINALIZADA) {
+            throw new IllegalStateException("La estadia #" + estadia.getIdEstadia()
+                    + " ya cerro con el check-out: su cuenta no se toca.");
+        }
+        Empleado quien = usuarioActualService.empleadoOpcional();
+
+        PagoAnulado constancia = new PagoAnulado();
+        constancia.setIdPagoOriginal(pago.getIdPago());
+        constancia.setReserva(pago.getReserva());
+        constancia.setEstadia(estadia);
+        constancia.setMonto(pago.getMonto());
+        constancia.setMetodoPago(pago.getMetodoPago());
+        constancia.setConcepto(pago.getConcepto());
+        constancia.setNumTransaccionComprobante(pago.getNumTransaccionComprobante());
+        constancia.setFechaPagoOriginal(pago.getFechaPago());
+        constancia.setTurnoCaja(turno);
+        constancia.setEmpleadoRegistra(pago.getEmpleadoRegistra());
+        constancia.setEmpleadoAnula(quien);
+        constancia.setMotivo(razon);
+        constancia.setFechaAnulacion(LocalDateTime.now());
+        PagoAnulado guardada = pagoAnuladoRepository.save(constancia);
+
+        pagoRepository.delete(pago);
+
+        auditoriaService.registrar("PAGO_ANULADO", pago.getEmpleadoRegistra(),
+                "Pago #" + idPago + " de S/ " + pago.getMonto() + " (" + pago.getMetodoPago()
+                        + ", " + pago.getConcepto() + ") en el turno #" + turno.getIdTurnoCaja()
+                        + ". Motivo: " + razon);
+        return guardada;
+    }
+
+    /** Pagos anulados de una estadia: lo que se le ensena al huesped y al auditor. */
+    public List<PagoAnulado> listarAnuladosPorEstadia(@NonNull Integer idEstadia) {
+        return pagoAnuladoRepository.findByEstadiaIdEstadiaOrderByFechaAnulacionDesc(idEstadia);
+    }
+
+    /** Pagos anulados de una reserva, incluidos los que colgaban de su estadia. */
+    public List<PagoAnulado> listarAnuladosPorReserva(@NonNull Integer idReserva) {
+        return pagoAnuladoRepository.findDeReservaOSuEstadia(idReserva);
+    }
+
+    private void exigirAdministrador() {
+        if (!usuarioActualService.tieneRol(Roles.ADMINISTRADOR)) {
+            throw new AccessDeniedException("Solo un administrador puede anular un pago ya registrado.");
+        }
     }
 }

@@ -2,6 +2,7 @@ package pe.edu.utp.huertohostel.service;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.access.AccessDeniedException;
@@ -10,22 +11,30 @@ import pe.edu.utp.huertohostel.entity.ConceptoPago;
 import pe.edu.utp.huertohostel.entity.Empleado;
 import pe.edu.utp.huertohostel.entity.Estadia;
 import pe.edu.utp.huertohostel.entity.MetodoPago;
+import pe.edu.utp.huertohostel.entity.EstadoEstadia;
+import pe.edu.utp.huertohostel.entity.EstadoTurno;
 import pe.edu.utp.huertohostel.entity.Pago;
+import pe.edu.utp.huertohostel.entity.PagoAnulado;
 import pe.edu.utp.huertohostel.entity.Reserva;
 import pe.edu.utp.huertohostel.entity.TurnoCaja;
 import pe.edu.utp.huertohostel.repository.EstadiaRepository;
+import pe.edu.utp.huertohostel.repository.PagoAnuladoRepository;
 import pe.edu.utp.huertohostel.repository.PagoRepository;
 import pe.edu.utp.huertohostel.repository.ReservaRepository;
+import pe.edu.utp.huertohostel.security.Roles;
 
 import java.math.BigDecimal;
 import java.util.Map;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -38,6 +47,8 @@ class PagoServiceTest {
     @Mock
     PagoRepository pagoRepository;
     @Mock
+    PagoAnuladoRepository pagoAnuladoRepository;
+    @Mock
     EstadiaRepository estadiaRepository;
     @Mock
     ReservaRepository reservaRepository;
@@ -45,9 +56,12 @@ class PagoServiceTest {
     CajaService cajaService;
     @Mock
     UsuarioActualService usuarioActualService;
+    @Mock
+    AuditoriaGestionService auditoriaService;
 
     private PagoService servicio() {
-        return new PagoService(pagoRepository, estadiaRepository, reservaRepository, cajaService, usuarioActualService);
+        return new PagoService(pagoRepository, pagoAnuladoRepository, estadiaRepository, reservaRepository,
+                cajaService, usuarioActualService, auditoriaService);
     }
 
     // ------------------------------------------------------------------ registrar
@@ -216,6 +230,147 @@ class PagoServiceTest {
         assertEquals(java.util.List.of(deEstadia), servicio().listarPorReserva(10));
     }
 
+    // ------------------------------------------------------------------ anular: corregir un cobro
+
+    /*
+     * Hasta V36 un cobro mal registrado no tenia arreglo: la tabla pago solo recibia INSERT. El
+     * descuadre salia al cerrar la caja y el admin lo resolvia en la bitacora, pero eso cuadra el
+     * cajon, no el folio del huesped. Estas pruebas fijan quien puede corregirlo y hasta cuando.
+     */
+
+    @Test
+    void elCajeroQueSeEquivocoNoPuedeCorregirloPorSuCuenta() {
+        when(usuarioActualService.tieneRol(Roles.ADMINISTRADOR)).thenReturn(false);
+
+        assertThrows(AccessDeniedException.class, () -> servicio().anular(4, "Teclee 150 en vez de 15"));
+
+        verifyNoInteractions(pagoRepository, pagoAnuladoRepository, auditoriaService);
+    }
+
+    @Test
+    void anularSinDecirPorQueSeRechazaAntesDeBuscarElPago() {
+        when(usuarioActualService.tieneRol(Roles.ADMINISTRADOR)).thenReturn(true);
+
+        assertThrows(IllegalStateException.class, () -> servicio().anular(4, "   "));
+
+        verifyNoInteractions(pagoRepository, pagoAnuladoRepository);
+    }
+
+    @Test
+    void elMotivoNoPuedePasarDeLoQueCabeEnLaConstancia() {
+        when(usuarioActualService.tieneRol(Roles.ADMINISTRADOR)).thenReturn(true);
+
+        assertThrows(IllegalStateException.class, () -> servicio().anular(4, "x".repeat(201)));
+
+        verifyNoInteractions(pagoRepository, pagoAnuladoRepository);
+    }
+
+    @Test
+    void unPagoDeLaPasarelaNoEntroAUnaCajaYNoSeAnulaAqui() {
+        Pago web = pagoGuardado(4, "120", null);
+        when(usuarioActualService.tieneRol(Roles.ADMINISTRADOR)).thenReturn(true);
+        when(pagoRepository.findById(4)).thenReturn(Optional.of(web));
+
+        assertThrows(IllegalStateException.class, () -> servicio().anular(4, "El huesped pago de mas"));
+
+        verify(pagoRepository, never()).delete(any());
+        verify(pagoAnuladoRepository, never()).save(any());
+    }
+
+    @Test
+    void unArqueoYaCerradoNoSeCambiaPorDetras() {
+        Pago enTurnoCerrado = pagoGuardado(4, "150", turno(3, EstadoTurno.CERRADO));
+        when(usuarioActualService.tieneRol(Roles.ADMINISTRADOR)).thenReturn(true);
+        when(pagoRepository.findById(4)).thenReturn(Optional.of(enTurnoCerrado));
+
+        assertThrows(IllegalStateException.class, () -> servicio().anular(4, "Monto equivocado"));
+
+        verify(pagoRepository, never()).delete(any());
+    }
+
+    @Test
+    void unTurnoYaAuditadoTampoco() {
+        Pago enTurnoAuditado = pagoGuardado(4, "150", turno(3, EstadoTurno.AUDITADO));
+        when(usuarioActualService.tieneRol(Roles.ADMINISTRADOR)).thenReturn(true);
+        when(pagoRepository.findById(4)).thenReturn(Optional.of(enTurnoAuditado));
+
+        assertThrows(IllegalStateException.class, () -> servicio().anular(4, "Monto equivocado"));
+
+        verify(pagoRepository, never()).delete(any());
+    }
+
+    @Test
+    void despuesDelCheckOutLaCuentaDelHuespedYaNoSeToca() {
+        Pago pago = pagoGuardado(4, "150", turno(3, EstadoTurno.ABIERTO));
+        Estadia cerrada = estadiaDe(21, null);
+        cerrada.setEstadoEstadia(EstadoEstadia.FINALIZADA);
+        pago.setEstadia(cerrada);
+        when(usuarioActualService.tieneRol(Roles.ADMINISTRADOR)).thenReturn(true);
+        when(pagoRepository.findById(4)).thenReturn(Optional.of(pago));
+
+        assertThrows(IllegalStateException.class, () -> servicio().anular(4, "Monto equivocado"));
+
+        verify(pagoRepository, never()).delete(any());
+    }
+
+    @Test
+    void anularBorraElPagoYDejaLaConstanciaDeQuienHizoQue() {
+        TurnoCaja abierto = turno(3, EstadoTurno.ABIERTO);
+        Empleado cajero = empleado(5);
+        Empleado admin = empleado(1);
+        Pago malRegistrado = pagoGuardado(4, "150.00", abierto);
+        malRegistrado.setEmpleadoRegistra(cajero);
+        malRegistrado.setNumTransaccionComprobante("B001-42");
+        Estadia enCurso = estadiaDe(21, reservaDe(10, cliente(7)));
+        enCurso.setEstadoEstadia(EstadoEstadia.EN_CURSO);
+        malRegistrado.setEstadia(enCurso);
+        malRegistrado.setReserva(enCurso.getReserva());
+
+        when(usuarioActualService.tieneRol(Roles.ADMINISTRADOR)).thenReturn(true);
+        when(pagoRepository.findById(4)).thenReturn(Optional.of(malRegistrado));
+        when(usuarioActualService.empleadoOpcional()).thenReturn(admin);
+        when(pagoAnuladoRepository.save(any())).thenAnswer(i -> i.getArgument(0));
+
+        PagoAnulado constancia = servicio().anular(4, "  Teclee 150 donde eran 15  ");
+
+        // lo que era
+        assertEquals(4, constancia.getIdPagoOriginal());
+        assertEquals(new BigDecimal("150.00"), constancia.getMonto());
+        assertEquals(MetodoPago.EFECTIVO, constancia.getMetodoPago());
+        assertEquals(ConceptoPago.PAGO_PARCIAL_ESTADIA, constancia.getConcepto());
+        assertEquals("B001-42", constancia.getNumTransaccionComprobante());
+        assertEquals(21, constancia.getEstadia().getIdEstadia());
+        assertEquals(10, constancia.getReserva().getIdReserva());
+        assertEquals(3, constancia.getTurnoCaja().getIdTurnoCaja());
+        // quien hizo que: el cajero lo registro, el administrador lo anulo
+        assertEquals(5, constancia.getEmpleadoRegistra().getIdEmpleado());
+        assertEquals(1, constancia.getEmpleadoAnula().getIdEmpleado());
+        assertEquals("Teclee 150 donde eran 15", constancia.getMotivo());
+        assertNotNull(constancia.getFechaAnulacion());
+
+        // y el pago desaparece, que es lo que hace que el saldo vuelva solo a su sitio
+        verify(pagoRepository).delete(malRegistrado);
+    }
+
+    @Test
+    void anularQuedaEnLaAuditoriaConElMontoYElTurno() {
+        TurnoCaja abierto = turno(3, EstadoTurno.ABIERTO);
+        Empleado cajero = empleado(5);
+        Pago malRegistrado = pagoGuardado(4, "150.00", abierto);
+        malRegistrado.setEmpleadoRegistra(cajero);
+        when(usuarioActualService.tieneRol(Roles.ADMINISTRADOR)).thenReturn(true);
+        when(pagoRepository.findById(4)).thenReturn(Optional.of(malRegistrado));
+        when(pagoAnuladoRepository.save(any())).thenAnswer(i -> i.getArgument(0));
+
+        servicio().anular(4, "Cobro duplicado");
+
+        ArgumentCaptor<String> detalle = ArgumentCaptor.forClass(String.class);
+        verify(auditoriaService).registrar(eq("PAGO_ANULADO"), eq(cajero), detalle.capture());
+        assertTrue(detalle.getValue().contains("150.00"), detalle.getValue());
+        assertTrue(detalle.getValue().contains("turno #3"), detalle.getValue());
+        assertTrue(detalle.getValue().contains("Cobro duplicado"), detalle.getValue());
+    }
+
     // ------------------------------------------------------------------ apoyo
 
     private static Estadia estadiaDe(int id, Reserva reserva) {
@@ -237,6 +392,26 @@ class PagoServiceTest {
         Cliente c = new Cliente();
         c.setIdCliente(id);
         return c;
+    }
+
+    private static Pago pagoGuardado(int id, String monto, TurnoCaja turno) {
+        Pago p = pago(monto);
+        p.setIdPago(id);
+        p.setTurnoCaja(turno);
+        return p;
+    }
+
+    private static TurnoCaja turno(int id, EstadoTurno estado) {
+        TurnoCaja t = new TurnoCaja();
+        t.setIdTurnoCaja(id);
+        t.setEstado(estado);
+        return t;
+    }
+
+    private static Empleado empleado(int id) {
+        Empleado e = new Empleado();
+        e.setIdEmpleado(id);
+        return e;
     }
 
     private static Reserva reservaDe(int id, Cliente cliente) {

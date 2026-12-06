@@ -81,13 +81,13 @@ Huerto-Hostel/          ← raíz del monorepo (frontend)
 │       │   ├── entity/        ← 31 @Entity + enums
 │       │   ├── repository/    ← JpaRepository por entidad
 │       │   ├── service/       ← 35 servicios de negocio
-│       │   ├── controller/    ← 26 @RestController
+│       │   ├── controller/    ← 29 @RestController
 │       │   ├── dto/
 │       │   └── exception/     ← GlobalExceptionHandler
-│       ├── test/              ← 29 clases, 383 pruebas
+│       ├── test/              ← 31 clases, 424 pruebas
 │       └── main/resources/
 │           ├── application.yml
-│           └── db/migration/  ← V1 … V33
+│           └── db/migration/  ← V1 … V38
 ├── docs/               ← anexos del informe (monitoreo, continuidad, incidentes, gestión)
 ├── tools/              ← Respaldo.java y ProbarRespaldo.java
 ├── .github/workflows/  ← ci.yml (pruebas backend + build frontend)
@@ -101,11 +101,11 @@ Huerto-Hostel/          ← raíz del monorepo (frontend)
 
 ---
 
-## Esquema de base de datos — 31 tablas
+## Esquema de base de datos — 34 tablas
 
-> El núcleo son las 17 tablas de `V2`, descritas abajo. Desde entonces se añadieron 14 más
-> (comandas, inventario, limpieza, incidencias, caja, solicitudes, auditoría, monitoreo…) mediante
-> las migraciones `V10`–`V33`. Regla en vigor: **los cambios son aditivos**, no se renombran ni se
+> El núcleo son las 17 tablas de `V2`, descritas abajo. Desde entonces se añadieron 17 más
+> (comandas, inventario, limpieza, incidencias, caja, solicitudes, auditoría, monitoreo,
+> anulación de pagos, mesa de ayuda interna…) mediante las migraciones `V10`–`V38`. Regla en vigor: **los cambios son aditivos**, no se renombran ni se
 > eliminan las tablas existentes.
 
 ### ENUMs PostgreSQL nativos (V1__create_enums.sql)
@@ -201,9 +201,14 @@ Grupo E — Dependen de D:
 | `V31` | metodo pago yape plin |
 | `V32` | token recuperacion clave |
 | `V33` | eventos monitoreo |
+| `V34` | configuracion hotel |
+| `V35` | consumo enlaza solicitud |
+| `V36` | pago anulado |
+| `V37` | mesa de ayuda |
+| `V38` | fechas por defecto en hora de lima |
 
 > Las migraciones aplicadas **no deben modificarse**. Si se requieren cambios, crear el siguiente
-> script (`V34__...`). Un tipo ENUM se amplía en su **propia** migración, separada de cualquier uso
+> script (`V39__...`). Un tipo ENUM se amplía en su **propia** migración, separada de cualquier uso
 > del valor nuevo: PostgreSQL no permite usarlo en la misma transacción que lo creó.
 
 ---

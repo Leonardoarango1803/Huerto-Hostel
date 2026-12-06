@@ -24,6 +24,7 @@ const ETIQUETA_ACCION_SISTEMA: Record<Accion, string> = {
   cargarSolicitudAlFolio: "Cargar solicitudes al folio",
   registrarEquipaje: "Recibir y entregar equipaje en custodia",
   gestionarInventario: "Crear y editar insumos y recetas",
+  decidirSolicitudInterna: "Aprobar o rechazar solicitudes de la mesa de ayuda",
 };
 
 function Marca({ si }: { si: boolean }) {
