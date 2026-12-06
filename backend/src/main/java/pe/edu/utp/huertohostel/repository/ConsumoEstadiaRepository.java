@@ -11,6 +11,9 @@ import java.util.List;
 public interface ConsumoEstadiaRepository extends JpaRepository<ConsumoEstadia, Integer> {
     List<ConsumoEstadia> findByEstadiaIdEstadia(Integer idEstadia);
 
+    /** Si ya existe, esa solicitud ya se cargo al folio: cargarla otra vez cobraria dos veces. */
+    boolean existsBySolicitudIdSolicitud(Integer idSolicitud);
+
     @Query("SELECT COALESCE(SUM(c.totalConsumo), 0) FROM ConsumoEstadia c WHERE c.estadia.idEstadia = :idEstadia")
     BigDecimal sumTotalByEstadia(@Param("idEstadia") Integer idEstadia);
 

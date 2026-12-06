@@ -272,6 +272,9 @@ public class EstadiaService {
         result.put("solicitudesPendientes", solicitudRepository.countByEstadiaIdEstadiaAndEstadoIn(idEstadia, SOLICITUDES_SIN_ATENDER));
         result.put("solicitudesCobrablesPendientes",
                 solicitudRepository.countByEstadiaIdEstadiaAndEstadoInAndEsCobrableTrue(idEstadia, SOLICITUDES_SIN_ATENDER));
+        // Cobrables cuyo monto NO esta en el folio, estén atendidas o no. Es el aviso que protege
+        // el dinero: una atendida y no cargada no aparecia en el contador de arriba.
+        result.put("solicitudesCobrablesSinCargar", solicitudRepository.contarCobrablesSinCargar(idEstadia));
         return result;
     }
 

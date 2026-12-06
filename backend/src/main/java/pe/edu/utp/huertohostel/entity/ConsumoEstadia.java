@@ -25,6 +25,11 @@ public class ConsumoEstadia {
     @JoinColumn(name = "id_producto")
     private Producto producto;
 
+    /** Solicitud del huesped que origino este consumo. Null si se cargo directo o por comanda. */
+    @ManyToOne
+    @JoinColumn(name = "id_solicitud")
+    private SolicitudServicio solicitud;
+
     @Column(name = "cantidad")
     private Short cantidad;
 
@@ -113,6 +118,14 @@ public class ConsumoEstadia {
 
     public String getOrigen() {
         return origen;
+    }
+
+    public SolicitudServicio getSolicitud() {
+        return solicitud;
+    }
+
+    public void setSolicitud(SolicitudServicio solicitud) {
+        this.solicitud = solicitud;
     }
 
     public void setOrigen(String origen) {

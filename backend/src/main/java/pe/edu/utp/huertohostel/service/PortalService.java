@@ -11,6 +11,7 @@ import pe.edu.utp.huertohostel.entity.EstadoEstadia;
 import pe.edu.utp.huertohostel.entity.EstadoSolicitud;
 import pe.edu.utp.huertohostel.entity.Producto;
 import pe.edu.utp.huertohostel.entity.SolicitudServicio;
+import pe.edu.utp.huertohostel.repository.ConsumoEstadiaRepository;
 import pe.edu.utp.huertohostel.repository.EstadiaRepository;
 import pe.edu.utp.huertohostel.repository.ProductoRepository;
 import pe.edu.utp.huertohostel.repository.SolicitudServicioRepository;
@@ -34,17 +35,20 @@ public class PortalService {
     private final EstadiaRepository estadiaRepository;
     private final SolicitudServicioRepository solicitudRepository;
     private final ProductoRepository productoRepository;
+    private final ConsumoEstadiaRepository consumoRepository;
     private final EstadiaService estadiaService;
     private final UsuarioActualService usuarioActualService;
 
     public PortalService(EstadiaRepository estadiaRepository,
                          SolicitudServicioRepository solicitudRepository,
                          ProductoRepository productoRepository,
+                         ConsumoEstadiaRepository consumoRepository,
                          EstadiaService estadiaService,
                          UsuarioActualService usuarioActualService) {
         this.estadiaRepository = estadiaRepository;
         this.solicitudRepository = solicitudRepository;
         this.productoRepository = productoRepository;
+        this.consumoRepository = consumoRepository;
         this.estadiaService = estadiaService;
         this.usuarioActualService = usuarioActualService;
     }
@@ -188,11 +192,18 @@ public class PortalService {
         if (!Boolean.TRUE.equals(solicitud.getEsCobrable()) || solicitud.getProducto() == null) {
             throw new IllegalStateException("La solicitud no es cobrable o no tiene producto asociado.");
         }
+        // Sin esta guarda, pulsar el boton dos veces le cobra al huesped el mismo pedido dos veces.
+        // La base lo impide ademas con un indice unico (V35); esto da el mensaje claro.
+        if (consumoRepository.existsBySolicitudIdSolicitud(idSolicitud)) {
+            throw new IllegalStateException("Esta solicitud ya se cargo al folio.");
+        }
 
         ConsumoEstadia consumo = new ConsumoEstadia();
         consumo.setProducto(solicitud.getProducto());
         consumo.setCantidad(solicitud.getCantidad());
         consumo.setPrecioUnitario(solicitud.getMontoUnidad());
+        // Deja el rastro: es lo que permite saber que ya se cobro y avisar de las que no.
+        consumo.setSolicitud(solicitud);
 
         Estadia estadia = Objects.requireNonNull(solicitud.getEstadia());
         return estadiaService.registrarConsumo(

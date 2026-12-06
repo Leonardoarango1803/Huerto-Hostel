@@ -380,13 +380,13 @@ export function CheckoutView() {
                   </div>
                 )}
 
-                {saldoDetalle && (saldoDetalle.comandasActivas > 0 || saldoDetalle.solicitudesCobrablesPendientes > 0) && (
+                {saldoDetalle && (saldoDetalle.comandasActivas > 0 || saldoDetalle.solicitudesCobrablesSinCargar > 0) && (
                   <div className="text-xs bg-amber-50 border border-amber-200 text-amber-900 rounded-lg px-3 py-2 space-y-0.5">
                     {saldoDetalle.comandasActivas > 0 && (
                       <p>• {saldoDetalle.comandasActivas} comanda{saldoDetalle.comandasActivas === 1 ? "" : "s"} sin entregar (aún no están en el folio).</p>
                     )}
-                    {saldoDetalle.solicitudesCobrablesPendientes > 0 && (
-                      <p>• {saldoDetalle.solicitudesCobrablesPendientes} solicitud{saldoDetalle.solicitudesCobrablesPendientes === 1 ? "" : "es"} cobrable{saldoDetalle.solicitudesCobrablesPendientes === 1 ? "" : "s"} sin atender.</p>
+                    {saldoDetalle.solicitudesCobrablesSinCargar > 0 && (
+                      <p>• {saldoDetalle.solicitudesCobrablesSinCargar} solicitud{saldoDetalle.solicitudesCobrablesSinCargar === 1 ? "" : "es"} cobrable{saldoDetalle.solicitudesCobrablesSinCargar === 1 ? "" : "s"} sin cargar al folio.</p>
                     )}
                   </div>
                 )}

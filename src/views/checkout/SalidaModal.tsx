@@ -58,8 +58,8 @@ export function SalidaModal({ estadia, folio, habitacionBloqueada, cajaCerrada, 
     if (folio.comandasActivas > 0) {
       lista.push({ tipo: "warning", texto: `Hay ${plural(folio.comandasActivas, "comanda", "comandas")} sin entregar: se cargan al folio al entregarse, así que el total puede subir. Resuélvelas antes de cerrar.` });
     }
-    if (folio.solicitudesCobrablesPendientes > 0) {
-      lista.push({ tipo: "warning", texto: `Hay ${plural(folio.solicitudesCobrablesPendientes, "solicitud cobrable", "solicitudes cobrables")} sin atender: su monto todavía no está en el folio.` });
+    if (folio.solicitudesCobrablesSinCargar > 0) {
+      lista.push({ tipo: "warning", texto: `Hay ${plural(folio.solicitudesCobrablesSinCargar, "solicitud cobrable", "solicitudes cobrables")} sin cargar al folio: si cierras ahora, el hostel no cobra ese consumo. Cárgalas desde Servicios › Solicitudes.` });
     }
     const otras = folio.solicitudesPendientes - folio.solicitudesCobrablesPendientes;
     if (otras > 0) {

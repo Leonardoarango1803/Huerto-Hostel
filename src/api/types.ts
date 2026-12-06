@@ -90,6 +90,8 @@ export interface SaldoResponse {
   comandasActivas: number;
   solicitudesPendientes: number;
   solicitudesCobrablesPendientes: number;
+  /** Cobrables cuyo monto NO esta en el folio, atendidas o no: lo que de verdad hay que cobrar. */
+  solicitudesCobrablesSinCargar: number;
 }
 
 export interface ResumenCheckout {
